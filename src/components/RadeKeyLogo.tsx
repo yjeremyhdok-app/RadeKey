@@ -1,5 +1,5 @@
 import React from 'react';
-import radeKeyLogoUrl from '../assets/images/radekey_logo_hyper_final_1798455406714.jpg';
+import radeKeyLogoUrl from '../assets/images/radekey_logo_radkey_hyper_1798475140796.jpg';
 
 interface RadeKeyLogoProps {
   size?: number;

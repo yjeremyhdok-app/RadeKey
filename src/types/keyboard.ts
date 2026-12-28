@@ -6,7 +6,27 @@ export type KeyboardThemeId =
   | 'ocean'
   | 'forest'
   | 'clay'
-  | 'amoled';
+  | 'amoled'
+  | 'sakura'
+  | 'lavender'
+  | 'sunset'
+  | 'cyber';
+
+export type KeyboardAccentId =
+  | 'auto'
+  | 'cyan'
+  | 'magenta'
+  | 'yellow'
+  | 'ink'
+  | 'emerald'
+  | 'indigo'
+  | 'coral';
+
+export type CornerRadiusPreset = 'sharp' | 'rounded' | 'pill';
+
+export type KeyFontScale = 'small' | 'normal' | 'large';
+
+export type KeyGapPreset = 'tight' | 'normal' | 'airy';
 
 export type SoundPreset = 'soft' | 'mechanical' | 'off';
 
@@ -45,6 +65,13 @@ export interface KeyboardSettings {
   enabledInputModes: InputMode[];
   theme: KeyboardThemeId;
   keyStyle: KeyVisualStyle;
+  accentColorId: KeyboardAccentId;
+  cornerRadiusPreset: CornerRadiusPreset;
+  keyFontScale: KeyFontScale;
+  keyGapPreset: KeyGapPreset;
+  showKeyHints: boolean;
+  keyElevation: boolean;
+  showSpaceLabel: boolean;
   showNumberRow: boolean;
   showEdeQuickBar: boolean;
   showKeyBorders: boolean;
@@ -57,6 +84,77 @@ export interface KeyboardSettings {
   heightPreset: KeyboardHeightPreset;
   autoCapitalize: boolean;
   doubleSpacePeriod: boolean;
+}
+
+export interface AccentPresetTokens {
+  id: KeyboardAccentId;
+  label: string;
+  swatch: string;
+  bg: string;
+  activeBg: string;
+  text: string;
+  trail: string;
+}
+
+export const ACCENT_PRESETS: AccentPresetTokens[] = [
+  { id: 'auto', label: 'Mặc định', swatch: 'linear-gradient(135deg, #00B4EA 0%, #FF2D8A 55%, #FFD60A 100%)', bg: '', activeBg: '', text: '', trail: '' },
+  { id: 'cyan', label: 'Cyan', swatch: '#0098C7', bg: '#0098C7', activeBg: '#007DA5', text: '#FFFFFF', trail: '#00B4EA' },
+  { id: 'magenta', label: 'Hồng', swatch: '#E6227A', bg: '#E6227A', activeBg: '#C41864', text: '#FFFFFF', trail: '#FF2D8A' },
+  { id: 'yellow', label: 'Vàng', swatch: '#F5C400', bg: '#F5C400', activeBg: '#D9AD00', text: '#14141A', trail: '#FFD60A' },
+  { id: 'ink', label: 'Mực', swatch: '#14141A', bg: '#14141A', activeBg: '#2A2A35', text: '#FFFFFF', trail: '#14141A' },
+  { id: 'emerald', label: 'Ngọc', swatch: '#10996B', bg: '#10996B', activeBg: '#0B7A54', text: '#FFFFFF', trail: '#10B981' },
+  { id: 'indigo', label: 'Chàm', swatch: '#5B4FE9', bg: '#5B4FE9', activeBg: '#473AC8', text: '#FFFFFF', trail: '#7C72FF' },
+  { id: 'coral', label: 'Cam', swatch: '#EA580C', bg: '#EA580C', activeBg: '#C2410C', text: '#FFFFFF', trail: '#FB923C' },
+];
+
+export const CORNER_RADIUS_PX: Record<CornerRadiusPreset, number> = {
+  sharp: 5,
+  rounded: 9,
+  pill: 14,
+};
+
+export const KEY_FONT_SCALE_MULT: Record<KeyFontScale, number> = {
+  small: 0.9,
+  normal: 1,
+  large: 1.12,
+};
+
+export const KEY_GAP_PX: Record<KeyGapPreset, number> = {
+  tight: 4,
+  normal: 6,
+  airy: 8,
+};
+
+export function resolveEffectiveAccent(
+  theme: KeyboardThemeTokens,
+  accentColorId: KeyboardAccentId
+): { bg: string; activeBg: string; text: string; trail: string } {
+  if (accentColorId === 'auto') {
+    return {
+      bg: theme.accentBg,
+      activeBg: theme.accentActiveBg,
+      text: theme.accentText,
+      trail: theme.trailColor,
+    };
+  }
+  const preset = ACCENT_PRESETS.find((p) => p.id === accentColorId);
+  if (!preset || !preset.bg) {
+    return {
+      bg: theme.accentBg,
+      activeBg: theme.accentActiveBg,
+      text: theme.accentText,
+      trail: theme.trailColor,
+    };
+  }
+  if (theme.isDark && preset.id === 'ink') {
+    return { bg: '#E2E8F0', activeBg: '#CBD5E1', text: '#0F172A', trail: '#E2E8F0' };
+  }
+  return {
+    bg: preset.bg,
+    activeBg: preset.activeBg,
+    text: preset.text,
+    trail: preset.trail,
+  };
 }
 
 export interface ClipboardItem {
@@ -236,6 +334,114 @@ export const KEYBOARD_THEMES: Record<KeyboardThemeId, KeyboardThemeTokens> = {
     suggestionText: '#331e16',
     divider: 'rgba(51, 30, 22, 0.09)',
     trailColor: '#9a4326',
+  },
+  sakura: {
+    id: 'sakura',
+    name: 'Hồng phấn',
+    isDark: false,
+    swatch: '#f6d8e3',
+    boardBg: '#faf0f3',
+    toolbarBg: '#f3e3e9',
+    keyBg: '#ffffff',
+    keyActiveBg: '#f0d4de',
+    keyText: '#3b1a26',
+    keyHintText: '#8c5a6c',
+    keyBorder: 'rgba(59, 26, 38, 0.09)',
+    keyShadow: '0 1px 0 rgba(59, 26, 38, 0.12)',
+    fnKeyBg: '#edd3dc',
+    fnKeyActiveBg: '#e3c1cd',
+    fnKeyText: '#4c2231',
+    accentBg: '#d6336c',
+    accentActiveBg: '#b82558',
+    accentText: '#ffffff',
+    spaceBg: '#ffffff',
+    popupBg: '#ffffff',
+    popupText: '#3b1a26',
+    suggestionActiveBg: '#eed4de',
+    suggestionText: '#3b1a26',
+    divider: 'rgba(59, 26, 38, 0.08)',
+    trailColor: '#d6336c',
+  },
+  lavender: {
+    id: 'lavender',
+    name: 'Oải hương',
+    isDark: false,
+    swatch: '#ded6f7',
+    boardBg: '#f1eefa',
+    toolbarBg: '#e6e1f6',
+    keyBg: '#ffffff',
+    keyActiveBg: '#dcd4f5',
+    keyText: '#241b3e',
+    keyHintText: '#6d5e94',
+    keyBorder: 'rgba(36, 27, 62, 0.09)',
+    keyShadow: '0 1px 0 rgba(36, 27, 62, 0.13)',
+    fnKeyBg: '#dfd8f2',
+    fnKeyActiveBg: '#cec3ec',
+    fnKeyText: '#312554',
+    accentBg: '#6d4aff',
+    accentActiveBg: '#5535e0',
+    accentText: '#ffffff',
+    spaceBg: '#ffffff',
+    popupBg: '#ffffff',
+    popupText: '#241b3e',
+    suggestionActiveBg: '#dfd6f6',
+    suggestionText: '#241b3e',
+    divider: 'rgba(36, 27, 62, 0.08)',
+    trailColor: '#6d4aff',
+  },
+  sunset: {
+    id: 'sunset',
+    name: 'Hoàng hôn',
+    isDark: false,
+    swatch: '#f6d8bf',
+    boardBg: '#faf0e6',
+    toolbarBg: '#f3e3d4',
+    keyBg: '#fffdfa',
+    keyActiveBg: '#f2d9c2',
+    keyText: '#3b2314',
+    keyHintText: '#876045',
+    keyBorder: 'rgba(59, 35, 20, 0.1)',
+    keyShadow: '0 1px 0 rgba(59, 35, 20, 0.13)',
+    fnKeyBg: '#edd8c5',
+    fnKeyActiveBg: '#e2c5ab',
+    fnKeyText: '#4c2d19',
+    accentBg: '#e8590c',
+    accentActiveBg: '#c94a06',
+    accentText: '#ffffff',
+    spaceBg: '#fffdfa',
+    popupBg: '#ffffff',
+    popupText: '#3b2314',
+    suggestionActiveBg: '#f1d8c2',
+    suggestionText: '#3b2314',
+    divider: 'rgba(59, 35, 20, 0.08)',
+    trailColor: '#e8590c',
+  },
+  cyber: {
+    id: 'cyber',
+    name: 'Midnight',
+    isDark: true,
+    swatch: '#162440',
+    boardBg: '#0f172a',
+    toolbarBg: '#0b1120',
+    keyBg: '#1e293b',
+    keyActiveBg: '#334155',
+    keyText: '#f1f5f9',
+    keyHintText: '#94a3b8',
+    keyBorder: 'rgba(148, 163, 184, 0.16)',
+    keyShadow: '0 1px 0 rgba(0, 0, 0, 0.55)',
+    fnKeyBg: '#162033',
+    fnKeyActiveBg: '#27354d',
+    fnKeyText: '#cbd5e1',
+    accentBg: '#22d3ee',
+    accentActiveBg: '#06b6d4',
+    accentText: '#082f49',
+    spaceBg: '#1e293b',
+    popupBg: '#27354d',
+    popupText: '#f8fafc',
+    suggestionActiveBg: '#1e3a5f',
+    suggestionText: '#e2e8f0',
+    divider: 'rgba(148, 163, 184, 0.12)',
+    trailColor: '#22d3ee',
   },
   amoled: {
     id: 'amoled',

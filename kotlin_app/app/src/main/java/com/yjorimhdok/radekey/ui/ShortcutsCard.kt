@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,15 +32,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.yjorimhdok.radekey.i18n.getAppStrings
 import com.yjorimhdok.radekey.model.AppLanguage
 import com.yjorimhdok.radekey.model.TextShortcut
@@ -46,6 +52,7 @@ import com.yjorimhdok.radekey.theme.OffsetPoppy
 
 /**
  * 1:1 port of src/components/ShortcutsCard.tsx
+ * List-first layout with a '+' button that opens a modal dialog to add a new shortcut.
  */
 @Composable
 fun ShortcutsCard(
@@ -57,9 +64,22 @@ fun ShortcutsCard(
     modifier: Modifier = Modifier
 ) {
     val s = getAppStrings(appLanguage)
+    var dialogOpen by remember { mutableStateOf(false) }
     var trigger by remember { mutableStateOf("") }
     var expansion by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun openDialog() {
+        trigger = ""
+        expansion = ""
+        error = null
+        dialogOpen = true
+    }
+
+    fun closeDialog() {
+        dialogOpen = false
+        error = null
+    }
 
     fun submit() {
         val cleanTrigger = trigger.trim().lowercase().replace(Regex("\\s+"), "")
@@ -76,73 +96,50 @@ fun ShortcutsCard(
         onAdd(cleanTrigger, cleanExpansion)
         trigger = ""
         expansion = ""
+        dialogOpen = false
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
-            .background(OffsetPoppy.Colors.card)
-            .padding(OffsetPoppy.Spacing.cardPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(
-            text = s.shortcutsTitle,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = OffsetPoppy.Colors.ink
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillInputField(
-                value = trigger,
-                onValueChange = { trigger = it },
-                placeholder = s.shortcutTriggerPh,
-                mono = true
+    PremiumCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = s.shortcutsTitle,
+                fontSize = 16.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = OffsetPoppy.Colors.ink
             )
-            PillInputField(
-                value = expansion,
-                onValueChange = { expansion = it },
-                placeholder = s.shortcutExpansionPh,
-                mono = false
-            )
-            Row(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(OffsetPoppy.Colors.ink)
-                    .clickable { submit() },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                    .clickable { openDialog() },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = null,
+                    contentDescription = s.shortcutAdd,
                     tint = OffsetPoppy.Colors.onInk,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = s.shortcutAdd,
-                    color = OffsetPoppy.Colors.onInk,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 6.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
 
-        error?.let {
+        if (shortcuts.isEmpty()) {
             Text(
-                text = it,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFFC2185B),
-                modifier = Modifier.padding(horizontal = 8.dp)
+                text = if (appLanguage == AppLanguage.EDE) "Ka hiu klei čih klah čŭn" else "Chưa có từ gõ tắt",
+                fontSize = 13.5.sp,
+                color = OffsetPoppy.Colors.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 32.dp)
             )
-        }
-
-        if (shortcuts.isNotEmpty()) {
+        } else {
             Column {
                 shortcuts.forEachIndexed { idx, item ->
                     val dot = when (idx % 3) {
@@ -216,6 +213,126 @@ fun ShortcutsCard(
                     }
                     if (idx < shortcuts.lastIndex) {
                         HorizontalDivider(color = OffsetPoppy.Colors.canvas, thickness = 1.dp)
+                    }
+                }
+            }
+        }
+        }
+    }
+
+    if (dialogOpen) {
+        Dialog(
+            onDismissRequest = { closeDialog() },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .widthIn(max = 400.dp)
+                    .fillMaxWidth()
+                    .shadow(24.dp, RoundedCornerShape(OffsetPoppy.Radii.card))
+                    .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
+                    .background(OffsetPoppy.Colors.card)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (appLanguage == AppLanguage.EDE) "Mtŭk klei čih klah čŭn" else "Thêm từ gõ tắt",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OffsetPoppy.Colors.ink
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(OffsetPoppy.Colors.canvas)
+                            .clickable { closeDialog() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Đóng hộp thoại",
+                            tint = OffsetPoppy.Colors.ink,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                PillInputField(
+                    value = trigger,
+                    onValueChange = { trigger = it },
+                    placeholder = s.shortcutTriggerPh,
+                    mono = true
+                )
+                PillInputField(
+                    value = expansion,
+                    onValueChange = { expansion = it },
+                    placeholder = s.shortcutExpansionPh,
+                    mono = false
+                )
+
+                error?.let {
+                    Text(
+                        text = it,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFC2185B),
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(CircleShape)
+                            .background(OffsetPoppy.Colors.canvas)
+                            .clickable { closeDialog() }
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (appLanguage == AppLanguage.EDE) "Phŭi" else "Hủy",
+                            color = OffsetPoppy.Colors.ink,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(CircleShape)
+                            .background(OffsetPoppy.Colors.ink)
+                            .clickable { submit() }
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = OffsetPoppy.Colors.onInk,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = s.shortcutAdd,
+                            color = OffsetPoppy.Colors.onInk,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
                     }
                 }
             }

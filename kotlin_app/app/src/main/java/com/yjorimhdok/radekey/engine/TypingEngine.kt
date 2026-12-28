@@ -507,7 +507,74 @@ object TypingEngine {
         return EditResult(nextBefore + after, nextBefore.length)
     }
 
-    val LONG_PRESS_MAP_EDE: Map<String, List<String>> = mapOf(
+    val SYMBOL_POPUP_MAP: Map<String, List<String>> = mapOf(
+        // Digits & fractions/superscripts
+        "1" to listOf("¹", "½", "⅓", "¼", "⅛"),
+        "2" to listOf("²", "⅔", "⅖"),
+        "3" to listOf("³", "¾", "⅗", "⅜"),
+        "4" to listOf("⁴", "⅘"),
+        "5" to listOf("⁵", "⅝"),
+        "6" to listOf("⁶"),
+        "7" to listOf("⁷", "⅞"),
+        "8" to listOf("⁸", "∞"),
+        "9" to listOf("⁹"),
+        "0" to listOf("⁰", "°", "ø", "∅"),
+        // Core punctuation
+        "." to listOf(",", "!", "?", "…", ":", ";", "—", "–", "·", "•", "¿", "¡"),
+        "," to listOf(".", "?", "!", ";", ":", "…", "‚", "„", "·"),
+        "?" to listOf("¿", "؟", "‽", "!", "…"),
+        "!" to listOf("¡", "‼", "⁉", "?", "…"),
+        ":" to listOf(";", "…", "—", "·", "∶"),
+        ";" to listOf(":", ",", "…", "—"),
+        // Quotes & apostrophes
+        "\"" to listOf("“", "”", "„", "«", "»", "‟", "′", "″"),
+        "'" to listOf("‘", "’", "‚", "‹", "›", "′", "`"),
+        "`" to listOf("´", "‘", "’", "'", "^", "~"),
+        // Dashes, slashes & bars
+        "-" to listOf("–", "—", "_", "·", "•", "±", "~"),
+        "_" to listOf("-", "–", "—", "‾"),
+        "/" to listOf("\\", "|", "¦", "÷", "⁄"),
+        "\\" to listOf("/", "|", "¦"),
+        "|" to listOf("¦", "‖", "/", "\\"),
+        // Brackets & arrows
+        "(" to listOf("[", "{", "<", "⟨", "«"),
+        ")" to listOf("]", "}", ">", "⟩", "»"),
+        "[" to listOf("(", "{", "⟨", "「", "『"),
+        "]" to listOf(")", "}", "⟩", "」", "』"),
+        "{" to listOf("(", "[", "⟨", "〈"),
+        "}" to listOf(")", "]", "⟩", "〉"),
+        "<" to listOf("≤", "«", "‹", "⟨", "←", "⇐"),
+        ">" to listOf("≥", "»", "›", "⟩", "→", "⇒"),
+        // Math, currency & special symbols
+        "+" to listOf("±", "∓", "×", "÷", "∑", "√"),
+        "=" to listOf("≠", "≈", "≡", "≤", "≥", "±", "∞"),
+        "*" to listOf("×", "·", "•", "†", "‡", "★", "☆"),
+        "%" to listOf("‰", "‱", "°", "℃", "℉"),
+        "&" to listOf("§", "¶", "†", "‡"),
+        "#" to listOf("№", "§", "¶", "♪", "♫"),
+        "@" to listOf("©", "®", "™", "℠"),
+        "₫" to listOf("$", "€", "£", "¥", "¢", "₹", "₩", "₿"),
+        "$" to listOf("₫", "€", "£", "¥", "¢", "₹", "₩", "₿"),
+        "€" to listOf("₫", "$", "£", "¥", "¢"),
+        "£" to listOf("₫", "$", "€", "¥", "¢"),
+        "¢" to listOf("₫", "$", "€", "£", "¥"),
+        "~" to listOf("≈", "≃", "∼", "±", "-"),
+        "^" to listOf("↑", "↓", "←", "→", "↕", "↔", "°"),
+        "•" to listOf("·", "◦", "▪", "▫", "●", "○", "★", "♦"),
+        "°" to listOf("℃", "℉", "′", "″", "‰"),
+        "÷" to listOf("/", "∶", "±", "×"),
+        "×" to listOf("*", "·", "±", "÷"),
+        "√" to listOf("∛", "∜", "∑", "π", "Δ"),
+        "π" to listOf("Ω", "μ", "α", "β", "θ", "Δ", "∑"),
+        "Δ" to listOf("π", "Ω", "λ", "σ", "α", "β"),
+        "¶" to listOf("§", "†", "‡", "©", "®"),
+        "©" to listOf("®", "™", "℠", "§"),
+        "®" to listOf("©", "™", "℠"),
+        "™" to listOf("©", "®", "℠"),
+        "✓" to listOf("✔", "✕", "✖", "✗", "✘", "☑", "☒")
+    )
+
+    val LONG_PRESS_MAP_EDE: Map<String, List<String>> = SYMBOL_POPUP_MAP + mapOf(
         "a" to listOf("ă", "â", "â\u0306", "ǎ", "â\u030c", "ā", "ä"),
         "e" to listOf("e\u0306", "ê", "ê\u0306", "ě", "ê\u030c", "ē", "ë"),
         "i" to listOf("i\u0306", "î", "î\u0306", "ǐ", "ī", "ï"),
@@ -522,16 +589,10 @@ object TypingEngine {
         "w" to listOf("2"),
         "r" to listOf("4"),
         "t" to listOf("5"),
-        "p" to listOf("0"),
-        "1" to listOf("¹", "½", "⅓", "¼"),
-        "2" to listOf("²", "⅔"),
-        "3" to listOf("³", "¾"),
-        "0" to listOf("°", "ø", "∅"),
-        "." to listOf(",", "!", "?", "…", ":", ";", "—"),
-        "," to listOf(".", "?", "!", ";", ":")
+        "p" to listOf("0")
     )
 
-    val LONG_PRESS_MAP: Map<String, List<String>> = mapOf(
+    val LONG_PRESS_MAP: Map<String, List<String>> = SYMBOL_POPUP_MAP + mapOf(
         "a" to listOf("â", "â\u0306", "ă", "á", "à", "ả", "ã", "ạ"),
         "e" to listOf("ê", "ê\u0306", "e\u0306", "é", "è", "ẻ", "ẽ", "ẹ"),
         "i" to listOf("i\u0306", "í", "ì", "ỉ", "ĩ", "ị"),
@@ -546,14 +607,39 @@ object TypingEngine {
         "w" to listOf("2"),
         "r" to listOf("4"),
         "t" to listOf("5"),
-        "p" to listOf("0"),
-        "1" to listOf("¹", "½", "⅓", "¼"),
-        "2" to listOf("²", "⅔"),
-        "3" to listOf("³", "¾"),
-        "0" to listOf("°", "ø", "∅"),
-        "." to listOf(",", "!", "?", "…", ":", ";", "—"),
-        "," to listOf(".", "?", "!", ";", ":")
+        "p" to listOf("0")
     )
+
+    fun getPhraseDeleteStart(beforeCaret: String): Int {
+        if (beforeCaret.isEmpty()) return 0
+        var end = beforeCaret.length
+        while (end > 0 && (beforeCaret[end - 1] == ' ' || beforeCaret[end - 1] == '\t')) {
+            end--
+        }
+        if (end == 0) return 0
+        val delims = ".,;:!?\n—–"
+        if (beforeCaret[end - 1] in delims) {
+            while (end > 0 && (beforeCaret[end - 1] in delims || beforeCaret[end - 1] == ' ')) {
+                end--
+            }
+            return end
+        }
+        var words = 0
+        var inWord = false
+        for (i in end - 1 downTo 0) {
+            val ch = beforeCaret[i]
+            if (ch in delims) return i + 1
+            val isSpace = ch == ' ' || ch == '\t'
+            if (!isSpace) {
+                inWord = true
+            } else if (inWord) {
+                words++
+                inWord = false
+                if (words >= 3) return i + 1
+            }
+        }
+        return 0
+    }
 
     val EDE_QUICK_CHARS: List<String> = listOf(
         "ƀ", "č", "đ", "ñ", "ă", "â", "â\u0306", "ê", "e\u0306", "ê\u0306",

@@ -76,7 +76,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   if (step === 'welcome') {
     return (
       <div
-        className="min-h-screen w-full relative flex flex-col items-center justify-between overflow-hidden px-5 pt-10 pb-9 select-none"
+        className="min-h-dvh w-full relative flex flex-col items-center justify-between overflow-y-auto overflow-x-hidden px-5 pt-10 pb-9 select-none"
         style={{
           background: 'linear-gradient(180deg, #F6F7FA 0%, #ECEFF4 54%, #E6E9F0 100%)',
           color: ink,
@@ -231,36 +231,99 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     );
   }
 
+  const elevatedCardStyle: React.CSSProperties = {
+    backgroundColor: card,
+    borderRadius: OFFSET_POPPY.radii.card,
+    border: '1px solid rgba(255, 255, 255, 0.94)',
+    boxShadow:
+      '0 22px 46px -22px rgba(20, 20, 26, 0.22), 0 8px 20px -8px rgba(20, 20, 26, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1)',
+  };
+
+  const elevatedCtaStyle: React.CSSProperties = {
+    backgroundColor: ink,
+    color: OFFSET_POPPY.colors.onInk,
+    boxShadow:
+      '0 18px 36px -14px rgba(20, 20, 26, 0.42), 0 4px 12px -4px rgba(20, 20, 26, 0.14)',
+  };
+
+  const cmyRule = (
+    <div
+      aria-hidden="true"
+      className="mt-3 mb-2.5 h-[3px] w-10 rounded-full overflow-hidden flex"
+      style={{ backgroundColor: 'rgba(20, 20, 26, 0.08)' }}
+    >
+      <span className="flex-1" style={{ backgroundColor: cyan }} />
+      <span className="flex-1" style={{ backgroundColor: magenta }} />
+      <span className="flex-1" style={{ backgroundColor: yellow }} />
+    </div>
+  );
+
   return (
     <div
-      className="min-h-screen w-full flex flex-col items-center justify-start px-4 pt-6 pb-8"
-      style={{ backgroundColor: canvas, color: ink }}
+      className="min-h-dvh w-full relative flex flex-col items-center justify-start overflow-y-auto overflow-x-hidden px-4 pt-6 pb-8 select-none"
+      style={{
+        background: 'linear-gradient(180deg, #F6F7FA 0%, #ECEFF4 54%, #E6E9F0 100%)',
+        color: ink,
+      }}
     >
-      <div className="w-full max-w-[420px] flex flex-col gap-4">
+      {/* Subtle precision dot-matrix texture matching Welcome screen */}
+      <div aria-hidden="true" className="splash-dot-grid pointer-events-none absolute inset-0" />
 
+      {/* Diffused CMY ambient light blooms matching Welcome screen */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute w-[340px] h-[340px] rounded-full blur-[82px] opacity-[0.21]"
+        style={{ backgroundColor: cyan, top: '4%', left: 'calc(50% - 220px)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute w-[310px] h-[310px] rounded-full blur-[84px] opacity-[0.16]"
+        style={{ backgroundColor: magenta, bottom: '12%', right: 'calc(50% - 215px)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute w-[230px] h-[230px] rounded-full blur-[74px] opacity-[0.19]"
+        style={{ backgroundColor: yellow, top: '18%', right: 'calc(50% - 175px)' }}
+      />
+
+      <div
+        key={step}
+        className="relative z-10 w-full max-w-[420px] flex flex-col gap-5"
+        style={{ animation: 'splashRise 460ms cubic-bezier(0.16, 1, 0.3, 1) both' }}
+      >
         {/* Step 1: Enable RadeKey as base app */}
         {step === 'enable-system' && (
           <>
-            <div className="flex items-center justify-between px-1">
+            <div className="flex items-center justify-between px-0.5">
               <button
                 type="button"
                 onClick={() => setStep('welcome')}
                 aria-label={s.back}
-                className="op-glass w-[44px] h-[44px] rounded-full flex items-center justify-center transition-transform active:scale-95"
+                className="w-[44px] h-[44px] rounded-full flex items-center justify-center transition-transform active:scale-95"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.82)',
+                  border: '1px solid rgba(255, 255, 255, 0.96)',
+                  boxShadow: '0 8px 20px -10px rgba(20, 20, 26, 0.22)',
+                  backdropFilter: 'blur(12px)',
+                }}
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <span className="op-display text-[19px]">{s.step1Title}</span>
-              <span className="text-[13px] font-medium tabular-nums" style={{ color: secondary }}>
+              <span className="op-display text-[19px] tracking-[-0.02em]">{s.step1Title}</span>
+              <span className="text-[13px] font-semibold tabular-nums" style={{ color: secondary }}>
                 1 / 2
               </span>
             </div>
 
-            <div className="px-1 pt-1">
-              <h2 className="op-display text-[26px] leading-[1.2]" style={{ textWrap: 'balance' }}>
+            <div className="px-1 pt-2">
+              <h2
+                className="op-display text-[28px] leading-[1.16] tracking-[-0.03em]"
+                style={{ textWrap: 'balance' }}
+              >
                 {s.step1Header}
               </h2>
-              <p className="text-[15px] mt-1.5 leading-relaxed" style={{ color: secondary }}>
+              {cmyRule}
+              <p className="text-[15.5px] leading-[1.55] font-medium" style={{ color: secondary }}>
                 {s.step1Subtitle}
               </p>
             </div>
@@ -268,20 +331,27 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <button
               type="button"
               onClick={handleSetupStep1}
-              className="w-full flex items-center justify-between gap-3 p-[18px] text-left transition-transform active:scale-[0.99]"
-              style={{
-                backgroundColor: card,
-                borderRadius: OFFSET_POPPY.radii.card,
-              }}
+              className="w-full flex items-center justify-between gap-3.5 p-[20px] text-left transition-transform active:scale-[0.985]"
+              style={elevatedCardStyle}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                  className="w-[22px] h-[22px] rounded-full shrink-0"
-                  style={{ backgroundColor: systemEnabled ? cyan : OFFSET_POPPY.colors.hairline }}
-                />
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative flex items-center justify-center w-[42px] h-[42px] shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-[14px]"
+                    style={{
+                      backgroundColor: systemEnabled ? 'rgba(0, 180, 234, 0.16)' : canvas,
+                      border: `1px solid ${systemEnabled ? 'rgba(0, 180, 234, 0.30)' : 'rgba(20, 20, 26, 0.06)'}`,
+                    }}
+                  />
+                  <span
+                    className="relative w-[14px] h-[14px] rounded-full transition-colors"
+                    style={{ backgroundColor: systemEnabled ? cyan : OFFSET_POPPY.colors.hairline }}
+                  />
+                </div>
                 <div className="min-w-0">
-                  <div className="text-[16px] font-semibold truncate">RadeKey</div>
-                  <div className="text-[12.5px] truncate" style={{ color: secondary }}>
+                  <div className="text-[16.5px] font-bold tracking-[-0.015em] truncate">RadeKey</div>
+                  <div className="text-[13px] truncate" style={{ color: secondary }}>
                     {systemEnabled ? s.step1Enabled : s.step1Disabled}
                   </div>
                 </div>
@@ -296,17 +366,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <button
               type="button"
               onClick={() => (systemEnabled ? setStep('set-default') : handleSetupStep1())}
-              className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.985]"
-              style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
+              className="w-full h-[58px] rounded-full text-[17px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2.5 transition-transform active:scale-[0.985]"
+              style={elevatedCtaStyle}
             >
               {systemEnabled ? s.step1Continue : s.step1Cta}
-              <ArrowRight className="w-4 h-4" strokeWidth={2.4} />
+              <ArrowRight className="w-[18px] h-[18px]" strokeWidth={2.4} />
             </button>
 
             <button
               type="button"
               onClick={onComplete}
-              className="h-9 text-[13px] font-medium hover:opacity-75 transition-opacity"
+              className="h-9 text-[13.5px] font-medium hover:opacity-75 transition-opacity"
               style={{ color: secondary }}
             >
               {s.step1Skip}
@@ -317,41 +387,57 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         {/* Step 2: Set RadeKey as system keyboard (no separate success screen — enters app directly) */}
         {step === 'set-default' && (
           <>
-            <div className="flex items-center justify-between px-1">
+            <div className="flex items-center justify-between px-0.5">
               <button
                 type="button"
                 onClick={() => setStep('enable-system')}
                 aria-label={s.back}
-                className="op-glass w-[44px] h-[44px] rounded-full flex items-center justify-center transition-transform active:scale-95"
+                className="w-[44px] h-[44px] rounded-full flex items-center justify-center transition-transform active:scale-95"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.82)',
+                  border: '1px solid rgba(255, 255, 255, 0.96)',
+                  boxShadow: '0 8px 20px -10px rgba(20, 20, 26, 0.22)',
+                  backdropFilter: 'blur(12px)',
+                }}
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <span className="op-display text-[19px]">{s.step2Title}</span>
-              <span className="text-[13px] font-medium tabular-nums" style={{ color: secondary }}>
+              <span className="op-display text-[19px] tracking-[-0.02em]">{s.step2Title}</span>
+              <span className="text-[13px] font-semibold tabular-nums" style={{ color: secondary }}>
                 2 / 2
               </span>
             </div>
 
-            <div className="px-1 pt-1">
-              <h2 className="op-display text-[26px] leading-[1.2]" style={{ textWrap: 'balance' }}>
+            <div className="px-1 pt-2">
+              <h2
+                className="op-display text-[28px] leading-[1.16] tracking-[-0.03em]"
+                style={{ textWrap: 'balance' }}
+              >
                 {s.step2Header}
               </h2>
-              <p className="text-[15px] mt-1.5 leading-relaxed" style={{ color: secondary }}>
+              {cmyRule}
+              <p className="text-[15.5px] leading-[1.55] font-medium" style={{ color: secondary }}>
                 {s.step2Subtitle}
               </p>
             </div>
 
             <div
-              className="w-full flex items-center gap-3 p-[18px]"
-              style={{
-                backgroundColor: card,
-                borderRadius: OFFSET_POPPY.radii.card,
-              }}
+              className="w-full flex items-center gap-3.5 p-[20px]"
+              style={elevatedCardStyle}
             >
-              <RadeKeyLogo size={36} className="shrink-0" />
+              <div
+                className="p-1 rounded-[14px] shrink-0"
+                style={{
+                  backgroundColor: card,
+                  border: '1px solid rgba(20, 20, 26, 0.06)',
+                  boxShadow: '0 8px 18px -10px rgba(20, 20, 26, 0.24)',
+                }}
+              >
+                <RadeKeyLogo size={38} className="rounded-[10px]" />
+              </div>
               <div className="min-w-0">
-                <div className="text-[16px] font-semibold truncate">RadeKey</div>
-                <div className="text-[12.5px] leading-snug" style={{ color: secondary }}>
+                <div className="text-[16.5px] font-bold tracking-[-0.015em] truncate">RadeKey</div>
+                <div className="text-[13px] leading-snug" style={{ color: secondary }}>
                   {isDefaultKeyboard ? s.setupBaseOn : s.step2NotDefault}
                 </div>
               </div>
@@ -360,17 +446,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <button
               type="button"
               onClick={handleSetupStep2}
-              className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.985]"
-              style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
+              className="w-full h-[58px] rounded-full text-[17px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2.5 transition-transform active:scale-[0.985]"
+              style={elevatedCtaStyle}
             >
               {s.step2Cta}
-              <ArrowRight className="w-4 h-4" strokeWidth={2.4} />
+              <ArrowRight className="w-[18px] h-[18px]" strokeWidth={2.4} />
             </button>
 
             <button
               type="button"
               onClick={onComplete}
-              className="h-9 text-[13px] font-medium hover:opacity-75 transition-opacity"
+              className="h-9 text-[13.5px] font-medium hover:opacity-75 transition-opacity"
               style={{ color: secondary }}
             >
               {s.step2Skip}

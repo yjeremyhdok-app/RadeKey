@@ -23,12 +23,105 @@ enum class KeyboardThemeId(val wireId: String) {
     OCEAN("ocean"),
     FOREST("forest"),
     CLAY("clay"),
+    SAKURA("sakura"),
+    LAVENDER("lavender"),
+    SUNSET("sunset"),
+    CYBER("cyber"),
     AMOLED("amoled");
 
     companion object {
         fun fromWireId(id: String): KeyboardThemeId =
             entries.firstOrNull { it.wireId == id } ?: LIGHT
     }
+}
+
+enum class KeyboardAccentId(val wireId: String, val label: String) {
+    AUTO("auto", "Mặc định"),
+    CYAN("cyan", "Cyan"),
+    MAGENTA("magenta", "Hồng"),
+    YELLOW("yellow", "Vàng"),
+    INK("ink", "Mực"),
+    EMERALD("emerald", "Ngọc"),
+    INDIGO("indigo", "Chàm"),
+    CORAL("coral", "Cam");
+
+    companion object {
+        fun fromWireId(id: String): KeyboardAccentId =
+            entries.firstOrNull { it.wireId == id } ?: AUTO
+    }
+}
+
+enum class CornerRadiusPreset(val wireId: String, val radiusDp: Int) {
+    SHARP("sharp", 5),
+    ROUNDED("rounded", 9),
+    PILL("pill", 14);
+
+    companion object {
+        fun fromWireId(id: String): CornerRadiusPreset =
+            entries.firstOrNull { it.wireId == id } ?: ROUNDED
+    }
+}
+
+enum class KeyFontScale(val wireId: String, val multiplier: Float) {
+    SMALL("small", 0.9f),
+    NORMAL("normal", 1.0f),
+    LARGE("large", 1.12f);
+
+    companion object {
+        fun fromWireId(id: String): KeyFontScale =
+            entries.firstOrNull { it.wireId == id } ?: NORMAL
+    }
+}
+
+enum class KeyGapPreset(val wireId: String, val padHorizontalDp: Float) {
+    TIGHT("tight", 2f),
+    NORMAL("normal", 3f),
+    AIRY("airy", 4f);
+
+    companion object {
+        fun fromWireId(id: String): KeyGapPreset =
+            entries.firstOrNull { it.wireId == id } ?: NORMAL
+    }
+}
+
+data class EffectiveAccent(
+    val bg: Color,
+    val activeBg: Color,
+    val text: Color,
+    val trail: Color
+)
+
+data class AccentPresetTokens(
+    val id: KeyboardAccentId,
+    val label: String,
+    val swatch: Color,
+    val bg: Color,
+    val activeBg: Color,
+    val text: Color,
+    val trail: Color
+)
+
+val ACCENT_PRESETS: List<AccentPresetTokens> = listOf(
+    AccentPresetTokens(KeyboardAccentId.AUTO, "Mặc định", Color(0xFFFF2D8A), Color.Transparent, Color.Transparent, Color.Transparent, Color.Transparent),
+    AccentPresetTokens(KeyboardAccentId.CYAN, "Cyan", Color(0xFF0098C7), Color(0xFF0098C7), Color(0xFF007DA5), Color.White, Color(0xFF00B4EA)),
+    AccentPresetTokens(KeyboardAccentId.MAGENTA, "Hồng", Color(0xFFE6227A), Color(0xFFE6227A), Color(0xFFC41864), Color.White, Color(0xFFFF2D8A)),
+    AccentPresetTokens(KeyboardAccentId.YELLOW, "Vàng", Color(0xFFF5C400), Color(0xFFF5C400), Color(0xFFD9AD00), Color(0xFF14141A), Color(0xFFFFD60A)),
+    AccentPresetTokens(KeyboardAccentId.INK, "Mực", Color(0xFF14141A), Color(0xFF14141A), Color(0xFF2A2A35), Color.White, Color(0xFF14141A)),
+    AccentPresetTokens(KeyboardAccentId.EMERALD, "Ngọc", Color(0xFF10996B), Color(0xFF10996B), Color(0xFF0B7A54), Color.White, Color(0xFF10B981)),
+    AccentPresetTokens(KeyboardAccentId.INDIGO, "Chàm", Color(0xFF5B4FE9), Color(0xFF5B4FE9), Color(0xFF473AC8), Color.White, Color(0xFF7C72FF)),
+    AccentPresetTokens(KeyboardAccentId.CORAL, "Cam", Color(0xFFEA580C), Color(0xFFEA580C), Color(0xFFC2410C), Color.White, Color(0xFFFB923C))
+)
+
+fun resolveEffectiveAccent(theme: KeyboardThemeTokens, accentColorId: KeyboardAccentId): EffectiveAccent {
+    if (accentColorId == KeyboardAccentId.AUTO) {
+        return EffectiveAccent(theme.accentBg, theme.accentActiveBg, theme.accentText, theme.trailColor)
+    }
+    val preset = ACCENT_PRESETS.firstOrNull { it.id == accentColorId }
+        ?: return EffectiveAccent(theme.accentBg, theme.accentActiveBg, theme.accentText, theme.trailColor)
+    if (theme.isDark && preset.id == KeyboardAccentId.INK) {
+        return EffectiveAccent(Color(0xFFE2E8F0), Color(0xFFCBD5E1), Color(0xFF0F172A), Color(0xFFE2E8F0))
+    }
+    return EffectiveAccent(preset.bg, preset.activeBg, preset.text, preset.trail)
 }
 
 enum class SoundPreset(val wireId: String) {
@@ -135,9 +228,16 @@ data class SetupState(
 data class KeyboardSettings(
     val appLanguage: AppLanguage = AppLanguage.VI,
     val inputMode: InputMode = InputMode.EDE,
-    val enabledInputModes: List<InputMode> = listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN),
+    val enabledInputModes: List<InputMode> = listOf(InputMode.EDE, InputMode.VI_TELEX),
     val theme: KeyboardThemeId = KeyboardThemeId.LIGHT,
     val keyStyle: KeyVisualStyle = KeyVisualStyle.HYBRID,
+    val accentColorId: KeyboardAccentId = KeyboardAccentId.AUTO,
+    val cornerRadiusPreset: CornerRadiusPreset = CornerRadiusPreset.ROUNDED,
+    val keyFontScale: KeyFontScale = KeyFontScale.NORMAL,
+    val keyGapPreset: KeyGapPreset = KeyGapPreset.NORMAL,
+    val showKeyHints: Boolean = true,
+    val keyElevation: Boolean = true,
+    val showSpaceLabel: Boolean = true,
     val showNumberRow: Boolean = false,
     val showEdeQuickBar: Boolean = false,
     val showKeyBorders: Boolean = true,
@@ -324,6 +424,110 @@ val KEYBOARD_THEMES: Map<KeyboardThemeId, KeyboardThemeTokens> = mapOf(
         suggestionText = Color(0xFF331E16),
         divider = Color(0x17331E16),
         trailColor = Color(0xFF9A4326)
+    ),
+    KeyboardThemeId.SAKURA to KeyboardThemeTokens(
+        id = KeyboardThemeId.SAKURA,
+        name = "Hồng phấn",
+        isDark = false,
+        swatch = Color(0xFFF6D8E3),
+        boardBg = Color(0xFFFAF0F3),
+        toolbarBg = Color(0xFFF3E3E9),
+        keyBg = Color(0xFFFFFFFF),
+        keyActiveBg = Color(0xFFF0D4DE),
+        keyText = Color(0xFF3B1A26),
+        keyHintText = Color(0xFF8C5A6C),
+        keyBorder = Color(0x173B1A26),
+        fnKeyBg = Color(0xFFEDD3DC),
+        fnKeyActiveBg = Color(0xFFE3C1CD),
+        fnKeyText = Color(0xFF4C2231),
+        accentBg = Color(0xFFD6336C),
+        accentActiveBg = Color(0xFFB82558),
+        accentText = Color(0xFFFFFFFF),
+        spaceBg = Color(0xFFFFFFFF),
+        popupBg = Color(0xFFFFFFFF),
+        popupText = Color(0xFF3B1A26),
+        suggestionActiveBg = Color(0xFFEED4DE),
+        suggestionText = Color(0xFF3B1A26),
+        divider = Color(0x143B1A26),
+        trailColor = Color(0xFFD6336C)
+    ),
+    KeyboardThemeId.LAVENDER to KeyboardThemeTokens(
+        id = KeyboardThemeId.LAVENDER,
+        name = "Oải hương",
+        isDark = false,
+        swatch = Color(0xFFDED6F7),
+        boardBg = Color(0xFFF1EEFA),
+        toolbarBg = Color(0xFFE6E1F6),
+        keyBg = Color(0xFFFFFFFF),
+        keyActiveBg = Color(0xFFDCD4F5),
+        keyText = Color(0xFF241B3E),
+        keyHintText = Color(0xFF6D5E94),
+        keyBorder = Color(0x17241B3E),
+        fnKeyBg = Color(0xFFDFD8F2),
+        fnKeyActiveBg = Color(0xFFCEC3EC),
+        fnKeyText = Color(0xFF312554),
+        accentBg = Color(0xFF6D4AFF),
+        accentActiveBg = Color(0xFF5535E0),
+        accentText = Color(0xFFFFFFFF),
+        spaceBg = Color(0xFFFFFFFF),
+        popupBg = Color(0xFFFFFFFF),
+        popupText = Color(0xFF241B3E),
+        suggestionActiveBg = Color(0xFFDFD6F6),
+        suggestionText = Color(0xFF241B3E),
+        divider = Color(0x14241B3E),
+        trailColor = Color(0xFF6D4AFF)
+    ),
+    KeyboardThemeId.SUNSET to KeyboardThemeTokens(
+        id = KeyboardThemeId.SUNSET,
+        name = "Hoàng hôn",
+        isDark = false,
+        swatch = Color(0xFFF6D8BF),
+        boardBg = Color(0xFFFAF0E6),
+        toolbarBg = Color(0xFFF3E3D4),
+        keyBg = Color(0xFFFFFDFA),
+        keyActiveBg = Color(0xFFF2D9C2),
+        keyText = Color(0xFF3B2314),
+        keyHintText = Color(0xFF876045),
+        keyBorder = Color(0x1A3B2314),
+        fnKeyBg = Color(0xFFEDD8C5),
+        fnKeyActiveBg = Color(0xFFE2C5AB),
+        fnKeyText = Color(0xFF4C2D19),
+        accentBg = Color(0xFFE8590C),
+        accentActiveBg = Color(0xFFC94A06),
+        accentText = Color(0xFFFFFFFF),
+        spaceBg = Color(0xFFFFFDFA),
+        popupBg = Color(0xFFFFFFFF),
+        popupText = Color(0xFF3B2314),
+        suggestionActiveBg = Color(0xFFF1D8C2),
+        suggestionText = Color(0xFF3B2314),
+        divider = Color(0x143B2314),
+        trailColor = Color(0xFFE8590C)
+    ),
+    KeyboardThemeId.CYBER to KeyboardThemeTokens(
+        id = KeyboardThemeId.CYBER,
+        name = "Midnight",
+        isDark = true,
+        swatch = Color(0xFF162440),
+        boardBg = Color(0xFF0F172A),
+        toolbarBg = Color(0xFF0B1120),
+        keyBg = Color(0xFF1E293B),
+        keyActiveBg = Color(0xFF334155),
+        keyText = Color(0xFFF1F5F9),
+        keyHintText = Color(0xFF94A3B8),
+        keyBorder = Color(0x2994A3B8),
+        fnKeyBg = Color(0xFF162033),
+        fnKeyActiveBg = Color(0xFF27354D),
+        fnKeyText = Color(0xFFCBD5E1),
+        accentBg = Color(0xFF22D3EE),
+        accentActiveBg = Color(0xFF06B6D4),
+        accentText = Color(0xFF082F49),
+        spaceBg = Color(0xFF1E293B),
+        popupBg = Color(0xFF27354D),
+        popupText = Color(0xFFF8FAFC),
+        suggestionActiveBg = Color(0xFF1E3A5F),
+        suggestionText = Color(0xFFE2E8F0),
+        divider = Color(0x1F94A3B8),
+        trailColor = Color(0xFF22D3EE)
     ),
     KeyboardThemeId.AMOLED to KeyboardThemeTokens(
         id = KeyboardThemeId.AMOLED,

@@ -17,15 +17,19 @@ import {
   TextCursorInput,
 } from 'lucide-react';
 import {
+  CORNER_RADIUS_PX,
   ClipboardItem,
   INPUT_MODE_META,
   KEYBOARD_THEMES,
+  KEY_FONT_SCALE_MULT,
+  KEY_GAP_PX,
   KeyboardHeightPreset,
   KeyboardLayer,
   KeyboardPanel,
   KeyboardSettings,
   PreviewAppMode,
   ShiftState,
+  resolveEffectiveAccent,
 } from '../types/keyboard';
 import { EDE_QUICK_CHARS, LONG_PRESS_MAP, LONG_PRESS_MAP_EDE } from '../utils/typingEngine';
 import { matchGlideWord } from '../utils/suggestions';
@@ -85,6 +89,7 @@ interface LongPressState {
   selectedIndex: number;
   anchorX: number;
   anchorTop: number;
+  pinned: boolean;
 }
 
 interface AndroidKeyboardProps {
@@ -98,6 +103,7 @@ interface AndroidKeyboardProps {
   onKeyChar: (ch: string) => void;
   onBackspace: () => void;
   onDeleteWord: () => void;
+  onDeletePhrase?: () => void;
   onSpace: () => void;
   onEnter: () => void;
   onMoveCaret: (delta: number, extend?: boolean) => void;
@@ -111,6 +117,7 @@ interface AndroidKeyboardProps {
   onSuggestionPick: (word: string) => void;
   onGlideWord: (word: string) => void;
   onCycleInputMode: () => void;
+  onShowSystemPicker?: () => void;
   onToggleOneHanded: (side?: 'left' | 'right' | 'off') => void;
   onOpenSettings: () => void;
   onPasteClipboard: (text: string) => void;
@@ -130,6 +137,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
   onKeyChar,
   onBackspace,
   onDeleteWord,
+  onDeletePhrase,
   onSpace,
   onEnter,
   onMoveCaret,
@@ -143,6 +151,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
   onSuggestionPick,
   onGlideWord,
   onCycleInputMode,
+  onShowSystemPicker,
   onToggleOneHanded,
   onOpenSettings,
   onPasteClipboard,
@@ -150,7 +159,8 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
   onDeleteClipboard,
   onSaveCurrentToClipboard,
 }) => {
-  const theme = KEYBOARD_THEMES[settings.theme];
+  const theme = KEYBOARD_THEMES[settings.theme] ?? KEYBOARD_THEMES.light;
+  const accent = resolveEffectiveAccent(theme, settings.accentColorId ?? 'auto');
   const s = getAppStrings(settings.appLanguage);
   const [layer, setLayer] = useState<KeyboardLayer>('alpha');
   const [panel, setPanel] = useState<KeyboardPanel>('keys');
@@ -164,19 +174,39 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
   const longPressTimerRef = useRef<number | null>(null);
   const deleteTimerRef = useRef<number | null>(null);
   const deleteIntervalRef = useRef<number | null>(null);
+  const globeTimerRef = useRef<number | null>(null);
+  const globeLongPressedRef = useRef<boolean>(false);
   const lastShiftTapRef = useRef<number>(0);
 
   const glideActiveRef = useRef<boolean>(false);
   const glideSequenceRef = useRef<string[]>([]);
   const activePointersRef = useRef<Map<number, { keyVal: string; startX: number; startY: number }>>(new Map());
   const longPressActiveRef = useRef<boolean>(false);
+  const longPressHasSlidRef = useRef<boolean>(false);
 
   const spaceDragRef = useRef<{ active: boolean; lastX: number; moved: boolean } | null>(null);
   const [spaceSliding, setSpaceSliding] = useState(false);
 
   const backspaceSwipeRef = useRef<{ startX: number; deletedWord: boolean } | null>(null);
 
-  const keyHeight = HEIGHT_MULTIPLIER[settings.heightPreset];
+  const [vp, setVp] = useState<{ w: number; h: number }>(() =>
+    typeof window !== 'undefined' ? { w: window.innerWidth, h: window.innerHeight } : { w: 390, h: 844 }
+  );
+
+  useEffect(() => {
+    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const isNarrow = vp.w < 360;
+  const isShortLandscape = vp.h < 480;
+  const keyHeight = isShortLandscape
+    ? Math.min(HEIGHT_MULTIPLIER[settings.heightPreset], 36)
+    : HEIGHT_MULTIPLIER[settings.heightPreset];
+  const baseGap = KEY_GAP_PX[settings.keyGapPreset ?? 'normal'] ?? 6;
+  const gapPx = isNarrow ? Math.max(3, baseGap - 2) : baseGap;
+  const fontScale = KEY_FONT_SCALE_MULT[settings.keyFontScale ?? 'normal'] ?? 1;
 
   const isUpper = shiftState !== 'off';
 
@@ -208,10 +238,18 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
     }
   };
 
+  const clearGlobeTimer = () => {
+    if (globeTimerRef.current !== null) {
+      window.clearTimeout(globeTimerRef.current);
+      globeTimerRef.current = null;
+    }
+  };
+
   useEffect(() => {
     return () => {
       clearLongPressTimer();
       stopBackspaceRepeat();
+      clearGlobeTimer();
     };
   }, []);
 
@@ -273,6 +311,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
     const alternates = getAlternates(keyVal);
     if (alternates.length > 0 && rect) {
       clearLongPressTimer();
+      longPressHasSlidRef.current = false;
       longPressTimerRef.current = window.setTimeout(() => {
         if (activePointersRef.current.size !== 1) return;
         longPressActiveRef.current = true;
@@ -283,8 +322,9 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           selectedIndex: 0,
           anchorX: rect.left,
           anchorTop: rect.top,
+          pinned: false,
         });
-      }, 330);
+      }, 260);
     }
   };
 
@@ -297,17 +337,28 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
     if (longPressActiveRef.current && longPress) {
       const sRect = surface.getBoundingClientRect();
-      const relX = e.clientX - sRect.left;
-      const itemWidth = 34;
-      const totalWidth = longPress.options.length * itemWidth;
+      const cols = Math.min(6, longPress.options.length);
+      const rows = Math.ceil(longPress.options.length / cols);
+      const itemW = 36;
+      const itemH = 40;
+      const totalW = cols * itemW;
+      const totalH = rows * itemH;
       const startX = Math.max(
         6,
-        Math.min(sRect.width - totalWidth - 6, longPress.anchorX - totalWidth / 2)
+        Math.min(sRect.width - totalW - 14, longPress.anchorX - totalW / 2)
       );
-      const idx = Math.floor((relX - startX) / itemWidth);
-      const clamped = Math.max(0, Math.min(longPress.options.length - 1, idx));
-      if (clamped !== longPress.selectedIndex) {
-        setLongPress((prev) => (prev ? { ...prev, selectedIndex: clamped } : null));
+      const startY = Math.max(2, longPress.anchorTop - totalH - 14);
+      const relX = e.clientX - sRect.left;
+      const relY = e.clientY - sRect.top;
+      const dist = Math.hypot(e.clientX - entry.startX, e.clientY - entry.startY);
+      if (dist > 14) {
+        longPressHasSlidRef.current = true;
+      }
+      const col = Math.max(0, Math.min(cols - 1, Math.floor((relX - startX) / itemW)));
+      const row = Math.max(0, Math.min(rows - 1, Math.floor((relY - startY) / itemH)));
+      const idx = Math.max(0, Math.min(longPress.options.length - 1, row * cols + col));
+      if (idx !== longPress.selectedIndex) {
+        setLongPress((prev) => (prev ? { ...prev, selectedIndex: idx } : null));
       }
       return;
     }
@@ -348,10 +399,17 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
     activePointersRef.current.delete(e.pointerId);
 
     if (longPressActiveRef.current && longPress) {
-      const chosen = longPress.options[longPress.selectedIndex];
-      if (chosen) onKeyChar(chosen);
-      setLongPress(null);
-      longPressActiveRef.current = false;
+      if (longPressHasSlidRef.current) {
+        const chosen = longPress.options[longPress.selectedIndex];
+        if (chosen) onKeyChar(chosen);
+        setLongPress(null);
+        longPressActiveRef.current = false;
+      } else {
+        // Keep the expanded symbol dialog pinned open so user can tap any mark easily
+        longPressActiveRef.current = false;
+        setLongPress((prev) => (prev ? { ...prev, pinned: true, selectedIndex: -1 } : null));
+      }
+      longPressHasSlidRef.current = false;
       setActiveKey(null);
       setPopup(null);
       activePointersRef.current.clear();
@@ -398,12 +456,14 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
     backspaceSwipeRef.current = { startX: e.clientX, deletedWord: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
     stopBackspaceRepeat();
+    const deleteChunk = onDeletePhrase ?? onDeleteWord;
     deleteTimerRef.current = window.setTimeout(() => {
       if (backspaceSwipeRef.current?.deletedWord) return;
-      onBackspace();
+      if (backspaceSwipeRef.current) backspaceSwipeRef.current.deletedWord = true;
+      deleteChunk();
       deleteIntervalRef.current = window.setInterval(() => {
-        onBackspace();
-      }, 65);
+        deleteChunk();
+      }, 260);
     }, 340);
   };
 
@@ -426,6 +486,36 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
     }
     if (state && !state.deletedWord) {
       onBackspace();
+    }
+  };
+
+  const handleGlobeDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    globeLongPressedRef.current = false;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    clearGlobeTimer();
+    globeTimerRef.current = window.setTimeout(() => {
+      globeLongPressedRef.current = true;
+      onShowSystemPicker?.();
+    }, 320);
+  };
+
+  const handleGlobeUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    clearGlobeTimer();
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (!globeLongPressedRef.current) {
+      onCycleInputMode();
+    }
+    globeLongPressedRef.current = false;
+  };
+
+  const handleGlobeCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    clearGlobeTimer();
+    globeLongPressedRef.current = false;
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
     }
   };
 
@@ -481,20 +571,25 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
     return rows * (keyHeight + 9) + edeBonus + 56;
   }, [keyHeight, settings.inputMode, settings.showEdeQuickBar, settings.showNumberRow]);
 
+  const baseRadius = CORNER_RADIUS_PX[settings.cornerRadiusPreset ?? 'rounded'] ?? 9;
   const keyRadius =
-    settings.keyStyle === 'iphone'
+    settings.keyStyle === 'iphone' && (settings.cornerRadiusPreset ?? 'rounded') === 'rounded'
       ? '6px'
-      : settings.keyStyle === 'gboard'
-        ? '10px'
-        : '8px';
+      : `${baseRadius}px`;
 
   const keyStyle = (active: boolean, isFn = false): React.CSSProperties => {
     const showBorder = settings.showKeyBorders || settings.keyStyle === 'iphone';
-    const shadow =
-      settings.keyStyle === 'iphone'
-        ? '0 1px 0 rgba(15, 23, 42, 0.28)'
+    const hasElevation = settings.keyElevation ?? true;
+    const shadow = !hasElevation
+      ? 'none'
+      : settings.keyStyle === 'iphone'
+        ? theme.isDark
+          ? '0 2px 0 rgba(0, 0, 0, 0.55)'
+          : '0 1.5px 0 rgba(15, 23, 42, 0.24)'
         : settings.keyStyle === 'hybrid'
-          ? '0 1px 1px rgba(15, 23, 42, 0.14)'
+          ? theme.isDark
+            ? '0 1.5px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.06)'
+            : '0 1.5px 2px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255,255,255,0.85)'
           : theme.keyShadow;
     return {
       backgroundColor: isFn
@@ -506,7 +601,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           : theme.keyBg,
       color: isFn ? theme.fnKeyText : theme.keyText,
       border: showBorder ? `1px solid ${theme.keyBorder}` : '1px solid transparent',
-      boxShadow: showBorder ? shadow : 'none',
+      boxShadow: shadow,
       borderRadius: keyRadius,
       height: keyHeight,
     };
@@ -515,8 +610,16 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
   const renderCharKey = (keyVal: string, showHint = false) => {
     const shown = displayChar(keyVal);
     const active = activeKey === keyVal;
-    const hint = showHint ? ROW_HINTS[keyVal] : undefined;
-    const hasEdeAlt = settings.inputMode === 'ede' && ['b', 'c', 'd', 'n'].includes(keyVal);
+    const showHints = settings.showKeyHints ?? true;
+    const hint = showHints && showHint ? ROW_HINTS[keyVal] : undefined;
+    const hasEdeAlt = showHints && settings.inputMode === 'ede' && ['b', 'c', 'd', 'n'].includes(keyVal);
+    const baseRem = isNarrow
+      ? layer === 'alpha'
+        ? 1.08
+        : 0.98
+      : layer === 'alpha'
+        ? 1.22
+        : 1.1;
 
     return (
       <button
@@ -524,10 +627,10 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
         type="button"
         data-kb-key={keyVal}
         onPointerDown={(e) => handleKeyPointerDown(e, keyVal)}
-        className="relative flex-1 min-w-0 rounded-[8px] flex items-center justify-center font-normal transition-[transform,background-color] duration-75 active:scale-[0.96]"
+        className="relative flex-1 min-w-0 flex items-center justify-center font-normal transition-[transform,background-color] duration-75 active:scale-[0.96]"
         style={{
           ...keyStyle(active),
-          fontSize: layer === 'alpha' ? '1.22rem' : '1.1rem',
+          fontSize: `${(baseRem * fontScale).toFixed(3)}rem`,
         }}
       >
         {hint && !settings.showNumberRow && (
@@ -546,6 +649,13 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
             {keyVal === 'b' ? 'ƀ' : keyVal === 'c' ? 'č' : keyVal === 'd' ? 'đ' : 'ñ'}
           </span>
         )}
+        {showHints && layer !== 'alpha' && getAlternates(keyVal).length > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute top-[4px] right-[4px] w-[3px] h-[3px] rounded-full opacity-55"
+            style={{ backgroundColor: theme.keyHintText }}
+          />
+        )}
         <span className="leading-none">{shown}</span>
       </button>
     );
@@ -561,7 +671,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
         <path
           d={d}
           fill="none"
-          stroke={theme.trailColor}
+          stroke={accent.trail}
           strokeWidth={7}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -582,9 +692,10 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
   const toolbarContent = (
     <div
-      className="flex items-center gap-1 px-2 h-11 border-b"
+      className="w-full border-b flex justify-center"
       style={{ backgroundColor: theme.toolbarBg, borderColor: theme.divider }}
     >
+      <div className="w-full max-w-[520px] flex items-center gap-1 px-2 h-11">
       {/* Left Gboard-style grid toggle */}
       <button
         type="button"
@@ -700,54 +811,83 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 
   const keyboardBody = (
+    <div className="w-full flex justify-center" style={{ backgroundColor: theme.boardBg }}>
     <div
       ref={surfaceRef}
       onPointerMove={handleSurfacePointerMove}
       onPointerUp={handleSurfacePointerUp}
       onPointerCancel={handleSurfacePointerUp}
       onPointerLeave={handleSurfacePointerUp}
-      className="relative flex flex-col gap-[9px] px-[6px] pt-2.5 pb-2 kb-surface"
+      className={`relative w-full max-w-[520px] flex flex-col ${isShortLandscape ? 'gap-[6px]' : 'gap-[9px]'} ${isNarrow ? 'px-[4px]' : 'px-[6px]'} pt-2.5 pb-2 kb-surface`}
       style={{ backgroundColor: theme.boardBg }}
     >
       {renderTrailSvg()}
 
-      {/* Long-press alternate popover */}
-      {longPress && (
+      {/* Click-outside dismiss scrim when symbol popup is pinned open */}
+      {longPress?.pinned && (
         <div
-          className="absolute z-30 flex items-center rounded-xl p-1 shadow-xl"
-          style={{
-            backgroundColor: theme.popupBg,
-            color: theme.popupText,
-            border: `1px solid ${theme.keyBorder}`,
-            top: Math.max(2, longPress.anchorTop - 52),
-            left: Math.max(
-              6,
-              Math.min(
-                (surfaceRef.current?.clientWidth ?? 360) - longPress.options.length * 34 - 14,
-                longPress.anchorX - (longPress.options.length * 34) / 2
-              )
-            ),
+          aria-hidden="true"
+          className="absolute inset-0 z-20"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            setLongPress(null);
           }}
-        >
-          {longPress.options.map((opt, idx) => (
-            <div
-              key={opt}
-              className="w-[34px] h-[38px] rounded-lg flex items-center justify-center text-base font-medium"
-              style={{
-                backgroundColor:
-                  idx === longPress.selectedIndex ? theme.accentBg : 'transparent',
-                color: idx === longPress.selectedIndex ? theme.accentText : theme.popupText,
-              }}
-            >
-              {opt}
-            </div>
-          ))}
-        </div>
+        />
       )}
+
+      {/* Expandable alternate character / punctuation dialog */}
+      {longPress && (() => {
+        const cols = Math.min(6, longPress.options.length);
+        const rows = Math.ceil(longPress.options.length / cols);
+        const itemW = 36;
+        const itemH = 40;
+        const totalW = cols * itemW;
+        const totalH = rows * itemH;
+        const sWidth = surfaceRef.current?.clientWidth ?? 360;
+        const left = Math.max(6, Math.min(sWidth - totalW - 14, longPress.anchorX - totalW / 2));
+        const top = Math.max(2, longPress.anchorTop - totalH - 14);
+        return (
+          <div
+            className="absolute z-30 grid rounded-2xl p-1 shadow-xl"
+            style={{
+              gridTemplateColumns: `repeat(${cols}, ${itemW}px)`,
+              backgroundColor: theme.popupBg,
+              color: theme.popupText,
+              border: `1px solid ${theme.keyBorder}`,
+              top,
+              left,
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            {longPress.options.map((opt, idx) => (
+              <button
+                key={`${opt}-${idx}`}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onKeyChar(opt);
+                  setLongPress(null);
+                }}
+                className="rounded-xl flex items-center justify-center text-[17px] font-medium transition-colors"
+                style={{
+                  width: itemW,
+                  height: itemH,
+                  backgroundColor:
+                    idx === longPress.selectedIndex ? theme.accentBg : 'transparent',
+                  color: idx === longPress.selectedIndex ? theme.accentText : theme.popupText,
+                }}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Single-key tap preview popup */}
       {popup && !longPress && (
@@ -788,17 +928,18 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
       {/* Optional dedicated number row */}
       {layer === 'alpha' && settings.showNumberRow && (
-        <div className="flex items-center gap-[6px]">
+        <div className="flex items-center" style={{ gap: gapPx }}>
           {NUM_ROW.map((num) => (
             <button
               key={num}
               type="button"
               data-kb-key={num}
               onPointerDown={(e) => handleKeyPointerDown(e, num)}
-              className="flex-1 min-w-0 rounded-[8px] flex items-center justify-center text-[15px] font-medium tabular-nums transition-transform active:scale-95"
+              className="flex-1 min-w-0 flex items-center justify-center text-[15px] font-medium tabular-nums transition-transform active:scale-95"
               style={{
                 ...keyStyle(activeKey === num),
-                height: Math.max(32, keyHeight - 10),
+                height: Math.max(30, keyHeight - 10),
+                fontSize: `${(0.95 * fontScale).toFixed(3)}rem`,
               }}
             >
               {num}
@@ -808,7 +949,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
       )}
 
       {/* Row 1 */}
-      <div className="flex items-center gap-[6px]">
+      <div className="flex items-center" style={{ gap: gapPx }}>
         {(layer === 'alpha' ? ROW_1 : layer === 'symbols1' ? SYM1_ROW_1 : SYM2_ROW_1).map(
           (k) => renderCharKey(k, layer === 'alpha')
         )}
@@ -816,9 +957,10 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
       {/* Row 2 */}
       <div
-        className={`flex items-center gap-[6px] ${
+        className={`flex items-center ${
           layer === 'alpha' ? 'px-[3%]' : ''
         }`}
+        style={{ gap: gapPx }}
       >
         {(layer === 'alpha' ? ROW_2 : layer === 'symbols1' ? SYM1_ROW_2 : SYM2_ROW_2).map(
           (k) => renderCharKey(k)
@@ -826,22 +968,22 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
       </div>
 
       {/* Row 3 */}
-      <div className="flex items-center gap-[6px]">
+      <div className="flex items-center" style={{ gap: gapPx }}>
         {layer === 'alpha' ? (
           <button
             type="button"
             onClick={handleShiftTap}
             aria-label="Phím hoa / Caps Lock"
-            className="w-[11.5%] min-w-[38px] rounded-[8px] flex items-center justify-center transition-[transform,background-color] duration-75 active:scale-[0.95]"
+            className="w-[11.5%] min-w-[38px] flex items-center justify-center transition-[transform,background-color] duration-75 active:scale-[0.95]"
             style={{
               ...keyStyle(shiftState !== 'off', shiftState === 'off'),
               backgroundColor:
                 shiftState === 'caps'
-                  ? theme.accentBg
+                  ? accent.bg
                   : shiftState === 'once'
                     ? theme.suggestionActiveBg
                     : theme.fnKeyBg,
-              color: shiftState === 'caps' ? theme.accentText : theme.fnKeyText,
+              color: shiftState === 'caps' ? accent.text : theme.fnKeyText,
             }}
           >
             {shiftState === 'caps' ? (
@@ -875,8 +1017,8 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           onPointerMove={handleBackspaceMove}
           onPointerUp={handleBackspaceUp}
           onPointerCancel={handleBackspaceUp}
-          aria-label="Xóa ký tự (vuốt trái để xóa từ)"
-          title="Chạm để xóa ký tự, vuốt trái để xóa cả từ"
+          aria-label="Xóa ký tự (giữ để xóa cụm câu, vuốt trái xóa từ)"
+          title="Chạm: xóa ký tự · Giữ: xóa cụm câu · Vuốt trái: xóa từ"
           className="w-[11.5%] min-w-[38px] rounded-[8px] flex items-center justify-center transition-transform active:scale-95"
           style={keyStyle(false, true)}
         >
@@ -885,7 +1027,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
       </div>
 
       {/* Row 4 (Android bottom row — compact non-letter keys, squared spacebar) */}
-      <div className="flex items-center gap-[6px]">
+      <div className="flex items-center" style={{ gap: gapPx }}>
         <button
           type="button"
           onClick={() => setLayer(layer === 'alpha' ? 'symbols1' : 'alpha')}
@@ -914,9 +1056,11 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
         <button
           type="button"
-          onClick={onCycleInputMode}
-          aria-label="Chuyển ngôn ngữ bàn phím"
-          title={`Đang dùng: ${INPUT_MODE_META[settings.inputMode].label} (bấm để đổi)`}
+          onPointerDown={handleGlobeDown}
+          onPointerUp={handleGlobeUp}
+          onPointerCancel={handleGlobeCancel}
+          aria-label="Chuyển ngôn ngữ (giữ để đổi bàn phím hệ thống)"
+          title={`Đang dùng: ${INPUT_MODE_META[settings.inputMode].label} (bấm: đổi chế độ · giữ: đổi bàn phím Android)`}
           className="w-[8.2%] min-w-[29px] flex items-center justify-center transition-transform active:scale-95"
           style={{
             ...keyStyle(false, true),
@@ -944,50 +1088,74 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           }}
         >
           <span className="flex items-center justify-center gap-1.5 truncate px-2">
-            {!spaceSliding && (
+            {spaceSliding ? (
+              <span className="truncate">◀ Di chuyển con trỏ ▶</span>
+            ) : (settings.showSpaceLabel ?? true) ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="w-[6px] h-[6px] rounded-full shrink-0"
+                  style={{
+                    backgroundColor:
+                      settings.inputMode === 'ede'
+                        ? '#00B4EA'
+                        : settings.inputMode === 'en'
+                          ? '#FFD60A'
+                          : '#FF2D8A',
+                  }}
+                />
+                <span className="truncate">
+                  {INPUT_MODE_META[settings.inputMode].spaceLabel}
+                </span>
+              </>
+            ) : (
               <span
                 aria-hidden="true"
-                className="w-[6px] h-[6px] rounded-full shrink-0"
-                style={{
-                  backgroundColor:
-                    settings.inputMode === 'ede'
-                      ? '#00B4EA'
-                      : settings.inputMode === 'en'
-                        ? '#FFD60A'
-                        : '#FF2D8A',
-                }}
+                className="w-8 h-[3px] rounded-full opacity-35"
+                style={{ backgroundColor: theme.keyHintText }}
               />
             )}
-            <span className="truncate">
-              {spaceSliding
-                ? '◀ Di chuyển con trỏ ▶'
-                : INPUT_MODE_META[settings.inputMode].spaceLabel}
-            </span>
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => onKeyChar(layer === 'alpha' ? ',' : '<')}
-          className="w-[7.2%] min-w-[26px] flex items-center justify-center text-[15px] font-medium transition-transform active:scale-95"
-          style={{
-            ...keyStyle(false, true),
-            height: Math.max(38, keyHeight - 2),
-          }}
-        >
-          {layer === 'alpha' ? ',' : '<'}
-        </button>
+        {(() => {
+          const commaKey = layer === 'alpha' ? ',' : '<';
+          return (
+            <button
+              type="button"
+              data-kb-key={commaKey}
+              onPointerDown={(e) => handleKeyPointerDown(e, commaKey)}
+              className="relative w-[7.2%] min-w-[26px] flex items-center justify-center text-[15px] font-medium transition-transform active:scale-95"
+              style={{
+                ...keyStyle(activeKey === commaKey, true),
+                height: Math.max(38, keyHeight - 2),
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute top-[4px] right-[4px] w-[3px] h-[3px] rounded-full opacity-55"
+                style={{ backgroundColor: theme.keyHintText }}
+              />
+              {commaKey}
+            </button>
+          );
+        })()}
 
         <button
           type="button"
           data-kb-key="."
           onPointerDown={(e) => handleKeyPointerDown(e, '.')}
-          className="w-[7.8%] min-w-[28px] flex items-center justify-center text-[15px] font-medium transition-transform active:scale-95"
+          className="relative w-[7.8%] min-w-[28px] flex items-center justify-center text-[15px] font-medium transition-transform active:scale-95"
           style={{
             ...keyStyle(activeKey === '.', true),
             height: Math.max(38, keyHeight - 2),
           }}
         >
+          <span
+            aria-hidden="true"
+            className="absolute top-[4px] right-[4px] w-[3px] h-[3px] rounded-full opacity-55"
+            style={{ backgroundColor: theme.keyHintText }}
+          />
           .
         </button>
 
@@ -997,15 +1165,19 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           aria-label={enterLabel}
           className="w-[12.5%] min-w-[44px] flex items-center justify-center transition-transform active:scale-95"
           style={{
-            backgroundColor: theme.accentBg,
-            color: theme.accentText,
+            backgroundColor: accent.bg,
+            color: accent.text,
             borderRadius: keyRadius,
+            boxShadow: (settings.keyElevation ?? true)
+              ? '0 2px 6px rgba(20, 20, 26, 0.16), inset 0 1px 0 rgba(255,255,255,0.22)'
+              : 'none',
             height: Math.max(38, keyHeight - 2),
           }}
         >
           {enterIcon}
         </button>
       </div>
+    </div>
     </div>
   );
 
@@ -1043,60 +1215,66 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
   return (
     <div
-      className="w-full overflow-hidden rounded-b-[20px] select-none transition-colors duration-150"
+      className="w-full overflow-hidden select-none transition-colors duration-150"
       style={{ backgroundColor: theme.boardBg }}
     >
       {panel === 'keys' && toolbarContent}
 
       {panel === 'emoji' ? (
-        <EmojiPanel
-          theme={theme}
-          heightPx={panelHeight}
-          onSelect={(emoji) => onKeyChar(emoji)}
-          onBackspace={onBackspace}
-          onBack={() => setPanel('keys')}
-          labels={{
-            searchPlaceholder: s.emojiSearchPh,
-            recentTitle: s.emojiRecent,
-            noResults: s.emojiNoResults,
-            backLabel: s.back,
-            deleteLabel: 'Xóa ký tự',
-          }}
-        />
+        <div className="w-full max-w-[520px] mx-auto">
+          <EmojiPanel
+            theme={theme}
+            heightPx={panelHeight}
+            onSelect={(emoji) => onKeyChar(emoji)}
+            onBackspace={onBackspace}
+            onBack={() => setPanel('keys')}
+            labels={{
+              searchPlaceholder: s.emojiSearchPh,
+              recentTitle: s.emojiRecent,
+              noResults: s.emojiNoResults,
+              backLabel: s.back,
+              deleteLabel: 'Xóa ký tự',
+            }}
+          />
+        </div>
       ) : panel === 'clipboard' ? (
-        <ClipboardPanel
-          theme={theme}
-          heightPx={panelHeight}
-          items={clipboardItems}
-          currentText={currentText}
-          onPaste={(txt) => {
-            onPasteClipboard(txt);
-            setPanel('keys');
-          }}
-          onTogglePin={onTogglePinClipboard}
-          onDelete={onDeleteClipboard}
-          onSaveCurrent={onSaveCurrentToClipboard}
-          onBack={() => setPanel('keys')}
-        />
+        <div className="w-full max-w-[520px] mx-auto">
+          <ClipboardPanel
+            theme={theme}
+            heightPx={panelHeight}
+            items={clipboardItems}
+            currentText={currentText}
+            onPaste={(txt) => {
+              onPasteClipboard(txt);
+              setPanel('keys');
+            }}
+            onTogglePin={onTogglePinClipboard}
+            onDelete={onDeleteClipboard}
+            onSaveCurrent={onSaveCurrentToClipboard}
+            onBack={() => setPanel('keys')}
+          />
+        </div>
       ) : panel === 'edit' ? (
-        <TextEditPanel
-          theme={theme}
-          heightPx={panelHeight}
-          hasSelection={hasSelection}
-          onMoveCaret={onMoveCaret}
-          onMoveLine={onMoveLine}
-          onMoveEdge={onMoveEdge}
-          onSelectAll={onSelectAll}
-          onCopy={onCopyText}
-          onCut={onCutText}
-          onPaste={onPasteSystem}
-          onBackspace={onBackspace}
-          onBack={() => setPanel('keys')}
-        />
+        <div className="w-full max-w-[520px] mx-auto">
+          <TextEditPanel
+            theme={theme}
+            heightPx={panelHeight}
+            hasSelection={hasSelection}
+            onMoveCaret={onMoveCaret}
+            onMoveLine={onMoveLine}
+            onMoveEdge={onMoveEdge}
+            onSelectAll={onSelectAll}
+            onCopy={onCopyText}
+            onCut={onCutText}
+            onPaste={onPasteSystem}
+            onBackspace={onBackspace}
+            onBack={() => setPanel('keys')}
+          />
+        </div>
       ) : settings.oneHanded === 'off' ? (
         keyboardBody
       ) : (
-        <div className="flex items-stretch">
+        <div className="w-full max-w-[520px] mx-auto flex items-stretch">
           {settings.oneHanded === 'right' && sideRail('right')}
           <div className="flex-1 min-w-0">{keyboardBody}</div>
           {settings.oneHanded === 'left' && sideRail('left')}

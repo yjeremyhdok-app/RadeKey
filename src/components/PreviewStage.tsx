@@ -28,7 +28,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   onOpenKeyboard,
 }) => {
   const s = getAppStrings(appLanguage);
-  const { card, ink } = OFFSET_POPPY.colors;
+  const { ink } = OFFSET_POPPY.colors;
 
   const placeholder =
     inputMode === 'ede'
@@ -42,10 +42,10 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   return (
     <div
       className="flex flex-col flex-1 min-h-0"
-      style={{ backgroundColor: card, color: ink }}
+      style={{ backgroundColor: 'rgba(255, 255, 255, 0.62)', color: ink }}
     >
-      <div className="flex-1 min-h-0 overflow-y-auto kb-scrollbar px-5 py-4 flex flex-col">
-        <div className="flex flex-col flex-1 min-h-0">
+      <div className="flex-1 min-h-0 overflow-y-auto kb-scrollbar px-5 py-4 flex flex-col items-center">
+        <div className="flex flex-col flex-1 min-h-0 w-full max-w-[640px]">
           <textarea
             ref={textareaRef}
             value={text}

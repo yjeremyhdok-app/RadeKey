@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Palette, Settings, Zap } from 'lucide-react';
 import {
   ClipboardItem,
   INPUT_MODE_META,
@@ -10,6 +9,7 @@ import {
 } from './types/keyboard';
 import {
   getActiveWord,
+  getPhraseDeleteStart,
   insertWithInputMode,
   replaceActiveWord,
   splitGraphemes,
@@ -21,10 +21,11 @@ import { PreviewStage } from './components/PreviewStage';
 import { AndroidKeyboard } from './components/AndroidKeyboard';
 import { SettingsPanel } from './components/SettingsPanel';
 import { OnboardingFlow, OnboardingStep } from './components/OnboardingFlow';
-import { RadeKeyLogo } from './components/RadeKeyLogo';
 import { ShortcutsCard } from './components/ShortcutsCard';
 import { getAppStrings } from './i18n/appStrings';
 import { SplashScreen } from './components/SplashScreen';
+import { AtmosphericBackdrop } from './components/AtmosphericBackdrop';
+import { QuartzRail } from './components/QuartzRail';
 
 type AppTab = 'settings' | 'themes' | 'shortcuts' | 'test';
 
@@ -33,6 +34,7 @@ const CLIPBOARD_STORAGE_KEY = 'radekey_android_clipboard_v1';
 const SETUP_STORAGE_KEY = 'radekey_android_setup_v1';
 const SHORTCUTS_STORAGE_KEY = 'radekey_android_shortcuts_v1';
 const MIGRATION_V2_KEY = 'radekey_migration_v2_done';
+const MIGRATION_V3_KEY = 'radekey_migration_v3_done';
 
 interface SetupState {
   completed: boolean;
@@ -49,9 +51,16 @@ const DEFAULT_SETUP: SetupState = {
 const DEFAULT_SETTINGS: KeyboardSettings = {
   appLanguage: 'vi',
   inputMode: 'ede',
-  enabledInputModes: ['ede', 'vi-telex', 'vi-vni', 'en'],
+  enabledInputModes: ['ede', 'vi-telex'],
   theme: 'light',
   keyStyle: 'hybrid',
+  accentColorId: 'auto',
+  cornerRadiusPreset: 'rounded',
+  keyFontScale: 'normal',
+  keyGapPreset: 'normal',
+  showKeyHints: true,
+  keyElevation: true,
+  showSpaceLabel: true,
   showNumberRow: false,
   showEdeQuickBar: false,
   showKeyBorders: true,
@@ -122,7 +131,32 @@ function runLegacyMigrationOnce() {
   }
 }
 
+function runModesMigrationV3Once() {
+  try {
+    if (localStorage.getItem(MIGRATION_V3_KEY)) return;
+    const rawSettings = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (rawSettings) {
+      const parsed = JSON.parse(rawSettings);
+      if (parsed && typeof parsed === 'object') {
+        const currentModes = Array.isArray(parsed.enabledInputModes)
+          ? parsed.enabledInputModes.filter((m: unknown) => m === 'ede' || m === 'vi-telex')
+          : ['ede', 'vi-telex'];
+        const nextModes = Array.from(new Set(['ede', ...currentModes]));
+        parsed.enabledInputModes = nextModes;
+        if (!nextModes.includes(parsed.inputMode)) {
+          parsed.inputMode = 'ede';
+        }
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(parsed));
+      }
+    }
+    localStorage.setItem(MIGRATION_V3_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 runLegacyMigrationOnce();
+runModesMigrationV3Once();
 
 const ALL_INPUT_MODES: InputMode[] = ['ede', 'vi-telex', 'vi-vni', 'en'];
 
@@ -320,6 +354,25 @@ export default function App() {
     const after = text.slice(Math.max(caret, selEnd));
     const trimmed = before.replace(/\s+$/, '');
     const nextBefore = trimmed.replace(/[^\s]+$/, '');
+    setText(nextBefore + after);
+    syncCaret(nextBefore.length);
+    if (nextBefore.length === 0 && settings.autoCapitalize) setShiftState('once');
+  }, [caret, selEnd, settings.autoCapitalize, settings.soundPreset, settings.vibrate, syncCaret, text]);
+
+  const handleDeletePhrase = useCallback(() => {
+    playKeyFeedback('backspace', settings.soundPreset, settings.vibrate);
+    const start = Math.min(caret, selEnd);
+    const end = Math.max(caret, selEnd);
+    if (start !== end) {
+      setText((prev) => prev.slice(0, start) + prev.slice(end));
+      syncCaret(start);
+      return;
+    }
+    if (start === 0) return;
+    const before = text.slice(0, start);
+    const after = text.slice(start);
+    const cutStart = getPhraseDeleteStart(before);
+    const nextBefore = before.slice(0, cutStart);
     setText(nextBefore + after);
     syncCaret(nextBefore.length);
     if (nextBefore.length === 0 && settings.autoCapitalize) setShiftState('once');
@@ -631,74 +684,33 @@ export default function App() {
     );
   }
 
-  const tabs: { id: AppTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'test', label: s.tabTest, icon: <Keyboard className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-    { id: 'settings', label: s.tabSettings, icon: <Settings className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-    { id: 'themes', label: s.tabThemes, icon: <Palette className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-    { id: 'shortcuts', label: s.tabShortcuts, icon: <Zap className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-  ];
-
-  const pageTitle =
-    activeTab === 'settings'
-      ? s.tabSettings
-      : activeTab === 'themes'
-        ? s.tabThemes
-        : s.tabShortcuts;
-
   return (
     <div
-      className={activeTab === 'test' ? 'h-dvh overflow-hidden flex flex-col' : 'min-h-screen flex flex-col'}
-      style={{ backgroundColor: canvas, color: ink }}
+      className={`relative ${
+        activeTab === 'test' ? 'h-dvh overflow-hidden flex flex-col' : 'min-h-screen flex flex-col'
+      }`}
+      style={{ color: ink }}
     >
-      {/* Top bar hidden on Test tab; title-only on Giao diện tab */}
-      {activeTab !== 'test' && (
-        <header className="sticky top-0 z-30 pt-3 pb-2 px-4 sm:px-6" style={{ backgroundColor: canvas }}>
-          {activeTab === 'themes' ? (
-            <div className="max-w-[920px] mx-auto flex items-center justify-center min-h-[44px]">
-              <h1 className="op-display text-[19px] leading-none truncate">
-                {pageTitle}
-              </h1>
-            </div>
-          ) : (
-            <div className="max-w-[920px] mx-auto flex items-center justify-between gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setOnboardingStartStep('welcome');
-                  setOnboardingActive(true);
-                }}
-                aria-label="Mở lại hướng dẫn thiết lập"
-                title="Thiết lập lại"
-                className="op-glass w-[44px] h-[44px] rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
-              >
-                <RadeKeyLogo size={26} />
-              </button>
+      <AtmosphericBackdrop fixed />
 
-              <h1 className="op-display text-[19px] leading-none truncate">
-                {pageTitle}
-              </h1>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('test')}
-                aria-label="Mở Test văn bản"
-                title="Gõ thử"
-                className="w-[44px] h-[44px] rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
-                style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
-              >
-                <Keyboard className="w-[18px] h-[18px]" strokeWidth={2.3} />
-              </button>
-            </div>
-          )}
-        </header>
-      )}
+      {/* Horizontal Quartz Rail glass tab bar at top (replaces logo & keyboard header buttons) */}
+      <QuartzRail
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        labels={{
+          test: s.tabTest,
+          settings: s.tabSettings,
+          themes: s.tabThemes,
+          shortcuts: s.tabShortcuts,
+        }}
+      />
 
       {/* Main content */}
       <main
-        className={`flex-1 w-full max-w-[920px] mx-auto ${
+        className={`relative z-10 flex-1 w-full mx-auto ${
           activeTab === 'test'
-            ? 'flex flex-col min-h-0 px-0 sm:px-4 pt-0 sm:pt-4 pb-[84px] sm:pb-24'
-            : 'px-4 pt-2 pb-28'
+            ? 'flex flex-col min-h-0 px-0 pt-0 pb-0'
+            : 'max-w-[640px] px-4 pt-1 pb-12'
         }`}
       >
         {activeTab === 'settings' && (
@@ -736,8 +748,23 @@ export default function App() {
               section="themes"
               onChange={updateSettings}
               onReset={() => {
-                setSettings(DEFAULT_SETTINGS);
-                showToast(s.toastResetDone);
+                setSettings((prev) => ({
+                  ...prev,
+                  theme: DEFAULT_SETTINGS.theme,
+                  keyStyle: DEFAULT_SETTINGS.keyStyle,
+                  accentColorId: DEFAULT_SETTINGS.accentColorId,
+                  cornerRadiusPreset: DEFAULT_SETTINGS.cornerRadiusPreset,
+                  keyFontScale: DEFAULT_SETTINGS.keyFontScale,
+                  keyGapPreset: DEFAULT_SETTINGS.keyGapPreset,
+                  showKeyHints: DEFAULT_SETTINGS.showKeyHints,
+                  keyElevation: DEFAULT_SETTINGS.keyElevation,
+                  showSpaceLabel: DEFAULT_SETTINGS.showSpaceLabel,
+                  showKeyBorders: DEFAULT_SETTINGS.showKeyBorders,
+                  showKeyPopup: DEFAULT_SETTINGS.showKeyPopup,
+                  heightPreset: DEFAULT_SETTINGS.heightPreset,
+                  soundPreset: DEFAULT_SETTINGS.soundPreset,
+                }));
+                showToast('Đã đặt lại giao diện mặc định');
               }}
               onGoToTest={() => {
                 setActiveTab('test');
@@ -772,10 +799,10 @@ export default function App() {
         )}
 
         {activeTab === 'test' && (
-          <div className="w-full max-w-[760px] mx-auto flex-1 flex flex-col min-h-0">
+          <div className="w-full flex-1 flex flex-col min-h-0">
             <div
-              className="flex-1 flex flex-col min-h-0 justify-end overflow-hidden sm:rounded-[28px]"
-              style={{ backgroundColor: OFFSET_POPPY.colors.card }}
+              className="flex-1 flex flex-col min-h-0 justify-end overflow-hidden backdrop-blur-[2px]"
+              style={{ backgroundColor: 'rgba(255, 255, 255, 0.54)' }}
             >
               <PreviewStage
                 inputMode={settings.inputMode}
@@ -808,6 +835,7 @@ export default function App() {
                   onKeyChar={applyChar}
                   onBackspace={handleBackspace}
                   onDeleteWord={handleDeleteWord}
+                  onDeletePhrase={handleDeletePhrase}
                   onSpace={handleSpace}
                   onEnter={handleEnter}
                   onMoveCaret={handleMoveCaret}
@@ -821,6 +849,7 @@ export default function App() {
                   onSuggestionPick={handleSuggestionPick}
                   onGlideWord={handleGlideWord}
                   onCycleInputMode={handleCycleInputMode}
+                  onShowSystemPicker={() => showToast('Mở trình chọn bàn phím hệ thống Android')}
                   onToggleOneHanded={(side) =>
                     updateSettings({
                       oneHanded: side ?? (settings.oneHanded === 'off' ? 'right' : 'off'),
@@ -844,40 +873,10 @@ export default function App() {
         )}
       </main>
 
-      {/* Offset Poppy floating glass capsule tab bar (4 tabs) */}
-      <div className="fixed bottom-3 left-0 right-0 z-40 flex justify-center px-3 pb-safe pointer-events-none">
-        <nav
-          aria-label="Điều hướng chính"
-          className="op-glass pointer-events-auto p-[5px] rounded-full flex items-center gap-[4px]"
-          style={{ boxShadow: '0 6px 20px rgba(20, 20, 26, 0.08)' }}
-        >
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className="w-[78px] sm:w-[92px] h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors"
-                style={{
-                  backgroundColor: active ? ink : 'transparent',
-                  color: active ? OFFSET_POPPY.colors.onInk : ink,
-                }}
-              >
-                {tab.icon}
-                <span className="text-[11px] font-semibold leading-none whitespace-nowrap">
-                  {tab.label}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
       {/* Subtle toast */}
       {toast && (
         <div
-          className="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-[12.5px] font-semibold whitespace-nowrap"
+          className="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-[12.5px] font-semibold whitespace-nowrap"
           style={{
             backgroundColor: ink,
             color: OFFSET_POPPY.colors.onInk,

@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,12 +28,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -258,20 +261,35 @@ fun OnboardingFlow(
         return
     }
 
+    val stepEntrance = remember(step) { Animatable(0f) }
+    LaunchedEffect(step) {
+        stepEntrance.snapTo(0f)
+        stepEntrance.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing)
+        )
+    }
+    val sp = stepEntrance.value
+
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(OffsetPoppy.Colors.canvas)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        AtmosphericBackdrop()
+
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .widthIn(max = 440.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 18.dp)
+                .graphicsLayer {
+                    alpha = sp
+                    translationY = (1f - sp) * 20f
+                },
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             when (step) {
                 OnboardingStep.WELCOME -> Unit
@@ -283,61 +301,103 @@ fun OnboardingFlow(
                         backCd = s.back,
                         onBack = { step = OnboardingStep.WELCOME }
                     )
-                    Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                         Text(
                             text = s.step1Header,
-                            fontSize = 26.sp,
-                            lineHeight = 32.sp,
+                            fontSize = 28.sp,
+                            lineHeight = 33.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.7).sp,
                             color = OffsetPoppy.Colors.ink
                         )
+                        // Precision CMY hairline registration rule
+                        Row(
+                            modifier = Modifier
+                                .padding(top = 12.dp, bottom = 10.dp)
+                                .width(40.dp)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                        ) {
+                            Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.cyan))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.magenta))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.yellow))
+                        }
                         Text(
                             text = s.step1Subtitle,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            color = OffsetPoppy.Colors.secondary,
-                            modifier = Modifier.padding(top = 6.dp)
+                            fontSize = 15.5.sp,
+                            lineHeight = 23.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = OffsetPoppy.Colors.secondary
                         )
                     }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .shadow(
+                                elevation = 20.dp,
+                                shape = RoundedCornerShape(OffsetPoppy.Radii.card),
+                                ambientColor = Color(0x2214141A),
+                                spotColor = Color(0x2814141A)
+                            )
                             .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
                             .background(OffsetPoppy.Colors.card)
+                            .border(
+                                1.dp,
+                                Color(0xF0FFFFFF),
+                                RoundedCornerShape(OffsetPoppy.Radii.card)
+                            )
                             .clickable {
                                 allowAutoAdvanceStep1 = true
                                 awaitingEnableReturn = true
                                 ImeSystemHelper.openInputMethodSettings(context)
                             }
-                            .padding(18.dp),
+                            .padding(20.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(
-                                        if (systemEnabled) OffsetPoppy.Colors.cyan
-                                        else OffsetPoppy.Colors.hairline
+                                        if (systemEnabled) OffsetPoppy.Colors.cyan.copy(alpha = 0.16f)
+                                        else OffsetPoppy.Colors.canvas
                                     )
-                            )
+                                    .border(
+                                        1.dp,
+                                        if (systemEnabled) OffsetPoppy.Colors.cyan.copy(alpha = 0.30f)
+                                        else OffsetPoppy.Colors.ink.copy(alpha = 0.06f),
+                                        RoundedCornerShape(14.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (systemEnabled) OffsetPoppy.Colors.cyan
+                                            else OffsetPoppy.Colors.hairline
+                                        )
+                                )
+                            }
                             Column {
                                 Text(
                                     text = "RadeKey",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.2).sp,
                                     color = OffsetPoppy.Colors.ink
                                 )
                                 Text(
                                     text = if (systemEnabled) s.step1Enabled else s.step1Disabled,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 13.sp,
                                     color = OffsetPoppy.Colors.secondary
                                 )
                             }
@@ -358,22 +418,34 @@ fun OnboardingFlow(
                         }
                     }
 
-                    PrimaryCapsuleButton(
-                        text = if (systemEnabled) s.step1Continue else s.step1Cta,
-                        enabled = true
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 18.dp,
+                                shape = CircleShape,
+                                ambientColor = Color(0x3614141A),
+                                spotColor = Color(0x4014141A)
+                            )
+                            .clip(CircleShape)
                     ) {
-                        if (systemEnabled) {
-                            step = OnboardingStep.SET_DEFAULT
-                        } else {
-                            allowAutoAdvanceStep1 = true
-                            awaitingEnableReturn = true
-                            ImeSystemHelper.openInputMethodSettings(context)
+                        PrimaryCapsuleButton(
+                            text = if (systemEnabled) s.step1Continue else s.step1Cta,
+                            enabled = true
+                        ) {
+                            if (systemEnabled) {
+                                step = OnboardingStep.SET_DEFAULT
+                            } else {
+                                allowAutoAdvanceStep1 = true
+                                awaitingEnableReturn = true
+                                ImeSystemHelper.openInputMethodSettings(context)
+                            }
                         }
                     }
 
                     Text(
                         text = s.step1Skip,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = OffsetPoppy.Colors.secondary,
                         textAlign = TextAlign.Center,
@@ -394,66 +466,117 @@ fun OnboardingFlow(
                             step = OnboardingStep.ENABLE_SYSTEM
                         }
                     )
-                    Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                         Text(
                             text = s.step2Header,
-                            fontSize = 26.sp,
-                            lineHeight = 32.sp,
+                            fontSize = 28.sp,
+                            lineHeight = 33.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.7).sp,
                             color = OffsetPoppy.Colors.ink
                         )
+                        // Precision CMY hairline registration rule
+                        Row(
+                            modifier = Modifier
+                                .padding(top = 12.dp, bottom = 10.dp)
+                                .width(40.dp)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                        ) {
+                            Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.cyan))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.magenta))
+                            Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.yellow))
+                        }
                         Text(
                             text = s.step2Subtitle,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            color = OffsetPoppy.Colors.secondary,
-                            modifier = Modifier.padding(top = 6.dp)
+                            fontSize = 15.5.sp,
+                            lineHeight = 23.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = OffsetPoppy.Colors.secondary
                         )
                     }
 
-                    // Status-only card
+                    // Elevated status-only card
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .shadow(
+                                elevation = 20.dp,
+                                shape = RoundedCornerShape(OffsetPoppy.Radii.card),
+                                ambientColor = Color(0x2214141A),
+                                spotColor = Color(0x2814141A)
+                            )
                             .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
                             .background(OffsetPoppy.Colors.card)
-                            .padding(18.dp),
+                            .border(
+                                1.dp,
+                                Color(0xF0FFFFFF),
+                                RoundedCornerShape(OffsetPoppy.Radii.card)
+                            )
+                            .padding(20.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        RadeKeyLogo(size = 36.dp)
+                        Box(
+                            modifier = Modifier
+                                .shadow(
+                                    elevation = 8.dp,
+                                    shape = RoundedCornerShape(14.dp),
+                                    ambientColor = Color(0x1E14141A),
+                                    spotColor = Color(0x2414141A)
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(OffsetPoppy.Colors.card)
+                                .border(1.dp, OffsetPoppy.Colors.ink.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+                                .padding(4.dp)
+                        ) {
+                            RadeKeyLogo(size = 38.dp)
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "RadeKey",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.2).sp,
                                 color = OffsetPoppy.Colors.ink
                             )
                             Text(
                                 text = if (isDefaultKeyboard) s.setupBaseOn else s.step2NotDefault,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 lineHeight = 18.sp,
                                 color = OffsetPoppy.Colors.secondary
                             )
                         }
                     }
 
-                    PrimaryCapsuleButton(text = s.step2Cta, enabled = true) {
-                        if (isDefaultKeyboard) {
-                            onComplete()
-                        } else if (ImeSystemHelper.isRadeKeyEnabled(context)) {
-                            awaitingDefaultReturn = true
-                            ImeSystemHelper.showInputMethodPicker(context)
-                        } else {
-                            allowAutoAdvanceStep1 = true
-                            awaitingEnableReturn = true
-                            ImeSystemHelper.openInputMethodSettings(context)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 18.dp,
+                                shape = CircleShape,
+                                ambientColor = Color(0x3614141A),
+                                spotColor = Color(0x4014141A)
+                            )
+                            .clip(CircleShape)
+                    ) {
+                        PrimaryCapsuleButton(text = s.step2Cta, enabled = true) {
+                            if (isDefaultKeyboard) {
+                                onComplete()
+                            } else if (ImeSystemHelper.isRadeKeyEnabled(context)) {
+                                awaitingDefaultReturn = true
+                                ImeSystemHelper.showInputMethodPicker(context)
+                            } else {
+                                allowAutoAdvanceStep1 = true
+                                awaitingEnableReturn = true
+                                ImeSystemHelper.openInputMethodSettings(context)
+                            }
                         }
                     }
 
                     Text(
                         text = s.step2Skip,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = OffsetPoppy.Colors.secondary,
                         textAlign = TextAlign.Center,
@@ -465,6 +588,77 @@ fun OnboardingFlow(
                 }
 
                 OnboardingStep.SPLASH -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+fun AtmosphericBackdrop(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFFF6F7FA), Color(0xFFECEFF4), Color(0xFFE6E9F0))
+                )
+            )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.36f
+            val maxR = minOf(w, h) * 0.76f
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.cyan.copy(alpha = 0.21f), Color.Transparent),
+                    center = Offset(cx - w * 0.30f, cy - h * 0.16f),
+                    radius = maxR * 0.92f
+                ),
+                center = Offset(cx - w * 0.30f, cy - h * 0.16f),
+                radius = maxR * 0.92f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.magenta.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(cx + w * 0.30f, cy + h * 0.26f),
+                    radius = maxR * 0.86f
+                ),
+                center = Offset(cx + w * 0.30f, cy + h * 0.26f),
+                radius = maxR * 0.86f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.yellow.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(cx + w * 0.24f, cy - h * 0.10f),
+                    radius = maxR * 0.66f
+                ),
+                center = Offset(cx + w * 0.24f, cy - h * 0.10f),
+                radius = maxR * 0.66f
+            )
+
+            val dotStep = 20.dp.toPx()
+            val dotR = 1.1.dp.toPx()
+            var y = dotStep / 2f
+            while (y < h) {
+                var x = dotStep / 2f
+                while (x < w) {
+                    val dx = x - cx
+                    val dy = y - cy
+                    val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val falloff = (1f - (dist / (maxR * 0.96f))).coerceIn(0f, 1f)
+                    if (falloff > 0.04f) {
+                        drawCircle(
+                            color = OffsetPoppy.Colors.ink.copy(alpha = 0.075f * falloff * falloff),
+                            radius = dotR,
+                            center = Offset(x, y)
+                        )
+                    }
+                    x += dotStep
+                }
+                y += dotStep
             }
         }
     }
@@ -555,20 +749,29 @@ fun WelcomeHeroScreen(
             }
         }
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+        ) {
+        val minContentH = maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = minContentH)
                 .padding(horizontal = 20.dp)
                 .padding(top = 24.dp, bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(8.dp))
 
             // Central architectural hero lockup
             Column(
                 modifier = Modifier
+                    .widthIn(max = 420.dp)
                     .fillMaxWidth()
                     .graphicsLayer {
                         alpha = p
@@ -697,11 +900,12 @@ fun WelcomeHeroScreen(
                 )
             }
 
-            Spacer(Modifier.weight(1.2f))
+            Spacer(Modifier.height(24.dp))
 
             // Grounded bottom thumb-zone capsule CTA
             Box(
                 modifier = Modifier
+                    .widthIn(max = 420.dp)
                     .fillMaxWidth()
                     .graphicsLayer {
                         alpha = p
@@ -717,6 +921,7 @@ fun WelcomeHeroScreen(
             ) {
                 PrimaryCapsuleButton(text = ctaText, enabled = true, onClick = onStart)
             }
+        }
         }
     }
 }
@@ -988,16 +1193,33 @@ private fun StepTopBar(
         Box(
             modifier = Modifier
                 .size(44.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = CircleShape,
+                    ambientColor = Color(0x1E14141A),
+                    spotColor = Color(0x2614141A)
+                )
                 .clip(CircleShape)
-                .background(OffsetPoppy.Colors.glassBg)
-                .border(1.dp, OffsetPoppy.Colors.glassBorder, CircleShape)
+                .background(Color(0xD1FFFFFF))
+                .border(1.dp, Color(0xF5FFFFFF), CircleShape)
                 .clickable { onBack() },
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, backCd, tint = OffsetPoppy.Colors.ink)
         }
-        Text(title, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = OffsetPoppy.Colors.ink)
-        Text(progress, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.secondary)
+        Text(
+            title,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.4).sp,
+            color = OffsetPoppy.Colors.ink
+        )
+        Text(
+            progress,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = OffsetPoppy.Colors.secondary
+        )
     }
 }
 

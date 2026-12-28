@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -69,10 +70,16 @@ fun PreviewStage(
         InputMode.VI_TELEX -> s.placeholderTelex
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(OffsetPoppy.Colors.card)
+            .background(OffsetPoppy.Colors.card.copy(alpha = 0.62f)),
+        contentAlignment = Alignment.TopCenter
+    ) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = 640.dp)
+            .fillMaxSize()
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -140,5 +147,6 @@ fun PreviewStage(
                 }
             }
         }
+    }
     }
 }

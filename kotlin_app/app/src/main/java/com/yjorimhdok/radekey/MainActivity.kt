@@ -24,16 +24,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -77,11 +72,12 @@ import com.yjorimhdok.radekey.model.SoundPreset
 import com.yjorimhdok.radekey.model.TextShortcut
 import com.yjorimhdok.radekey.theme.OffsetPoppy
 import com.yjorimhdok.radekey.ui.AndroidKeyboard
+import com.yjorimhdok.radekey.ui.AtmosphericBackdrop
 import com.yjorimhdok.radekey.ui.OnboardingFlow
 import com.yjorimhdok.radekey.ui.OnboardingStep
 import com.yjorimhdok.radekey.ui.PremiumSplashScreen
 import com.yjorimhdok.radekey.ui.PreviewStage
-import com.yjorimhdok.radekey.ui.RadeKeyLogo
+import com.yjorimhdok.radekey.ui.QuartzRail
 import com.yjorimhdok.radekey.ui.SettingsPanel
 import com.yjorimhdok.radekey.ui.ShortcutsCard
 import kotlinx.coroutines.delay
@@ -241,6 +237,24 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
         val after = cur.text.substring(maxOf(cur.selection.start, cur.selection.end))
         val trimmed = before.replace(Regex("\\s+$"), "")
         val nextBefore = trimmed.replace(Regex("[^\\s]+$"), "")
+        textFieldValue = TextFieldValue(nextBefore + after, TextRange(nextBefore.length))
+        if (nextBefore.isEmpty() && settings.autoCapitalize) shiftState = ShiftState.ONCE
+    }
+
+    fun handleDeletePhrase() {
+        SoundEffects.playKeyFeedback(context, SoundEffects.KeyFeedbackKind.BACKSPACE, settings.soundPreset, settings.vibrate)
+        val cur = textFieldValue
+        val start = minOf(cur.selection.start, cur.selection.end)
+        val end = maxOf(cur.selection.start, cur.selection.end)
+        if (start != end) {
+            textFieldValue = TextFieldValue(cur.text.substring(0, start) + cur.text.substring(end), TextRange(start))
+            return
+        }
+        if (start == 0) return
+        val before = cur.text.substring(0, start)
+        val after = cur.text.substring(start)
+        val cutStart = TypingEngine.getPhraseDeleteStart(before)
+        val nextBefore = before.substring(0, cutStart)
         textFieldValue = TextFieldValue(nextBefore + after, TextRange(nextBefore.length))
         if (nextBefore.isEmpty() && settings.autoCapitalize) shiftState = ShiftState.ONCE
     }
@@ -430,89 +444,32 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
         return
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(OffsetPoppy.Colors.canvas)
-            .statusBarsPadding()
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar hidden on Test tab; title-only on Giao diện tab
-            if (activeTab != AppTab.TEST) {
-                val pageTitle = when (activeTab) {
-                    AppTab.SETTINGS -> s.tabSettings
-                    AppTab.THEMES -> s.tabThemes
-                    AppTab.SHORTCUTS -> s.tabShortcuts
-                    AppTab.TEST -> ""
-                }
-                if (activeTab == AppTab.THEMES) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .height(44.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = pageTitle,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = OffsetPoppy.Colors.ink
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(OffsetPoppy.Colors.glassBg)
-                                .border(1.dp, OffsetPoppy.Colors.glassBorder, CircleShape)
-                                .clickable {
-                                    onboardingStartStep = OnboardingStep.WELCOME
-                                    onboardingActive = true
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            RadeKeyLogo(size = 26.dp)
-                        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        AtmosphericBackdrop()
 
-                        Text(
-                            text = pageTitle,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = OffsetPoppy.Colors.ink
-                        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            // Horizontal Quartz Rail glass tab bar at top (replaces header logo & keyboard icon)
+            QuartzRail(
+                activeTab = activeTab,
+                onSelectTab = { activeTab = it },
+                testLabel = s.tabTest,
+                settingsLabel = s.tabSettings,
+                themesLabel = s.tabThemes,
+                shortcutsLabel = s.tabShortcuts
+            )
 
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(OffsetPoppy.Colors.ink)
-                                .clickable { activeTab = AppTab.TEST },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Keyboard, "Mở Test văn bản", tint = OffsetPoppy.Colors.onInk, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-
-            // Main content area: Test tab fills height with keyboard docked at bottom; other tabs scroll
+            // Main content area: Test tab fills height with keyboard docked at bottom; other tabs scroll centered
             if (activeTab == AppTab.TEST) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(bottom = 84.dp)
-                        .background(OffsetPoppy.Colors.card)
+                        .background(OffsetPoppy.Colors.card.copy(alpha = 0.54f))
                 ) {
                     PreviewStage(
                         inputMode = settings.inputMode,
@@ -536,6 +493,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                             onKeyChar = { applyChar(it) },
                             onBackspace = { handleBackspace() },
                             onDeleteWord = { handleDeleteWord() },
+                            onDeletePhrase = { handleDeletePhrase() },
                             onSpace = { handleSpace() },
                             onEnter = { handleEnter() },
                             onMoveCaret = { d, ext -> handleMoveCaret(d, ext) },
@@ -570,6 +528,9 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                                 saveSettings(settings.copy(inputMode = next))
                                 toast = s.toastSwitchedMode(INPUT_MODE_META[next]?.label ?: "")
                             },
+                            onLongPressGlobe = {
+                                ImeSystemHelper.showInputMethodPicker(context)
+                            },
                             onToggleOneHanded = { side ->
                                 val next = side ?: if (settings.oneHanded == OneHandedMode.OFF) OneHandedMode.RIGHT else OneHandedMode.OFF
                                 saveSettings(settings.copy(oneHanded = next))
@@ -596,13 +557,20 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                     }
                 }
             } else {
-                Column(
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(bottom = 112.dp)
+                        .navigationBarsPadding()
+                        .padding(bottom = 32.dp),
+                    contentAlignment = Alignment.TopCenter
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 640.dp)
+                            .fillMaxWidth()
+                    ) {
                     when (activeTab) {
                     AppTab.SETTINGS -> {
                         Column(
@@ -648,8 +616,25 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                                 section = "themes",
                                 onChange = { saveSettings(it) },
                                 onReset = {
-                                    saveSettings(KeyboardSettings())
-                                    toast = s.toastResetDone
+                                    val def = KeyboardSettings()
+                                    saveSettings(
+                                        settings.copy(
+                                            theme = def.theme,
+                                            keyStyle = def.keyStyle,
+                                            accentColorId = def.accentColorId,
+                                            cornerRadiusPreset = def.cornerRadiusPreset,
+                                            keyFontScale = def.keyFontScale,
+                                            keyGapPreset = def.keyGapPreset,
+                                            showKeyHints = def.showKeyHints,
+                                            keyElevation = def.keyElevation,
+                                            showSpaceLabel = def.showSpaceLabel,
+                                            showKeyBorders = def.showKeyBorders,
+                                            showKeyPopup = def.showKeyPopup,
+                                            heightPreset = def.heightPreset,
+                                            soundPreset = def.soundPreset
+                                        )
+                                    )
+                                    toast = "Đã đặt lại giao diện mặc định"
                                 },
                                 onGoToTest = {
                                     activeTab = AppTab.TEST
@@ -683,57 +668,6 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
 
                         AppTab.TEST -> Unit
                     }
-                }
-            }
-        }
-
-        // Offset Poppy floating glass capsule tab bar (4 tabs: Test, Cài đặt, Giao diện, Gõ tắt)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .shadow(10.dp, CircleShape, ambientColor = Color(0x1414141A), spotColor = Color(0x1414141A))
-                    .clip(CircleShape)
-                    .background(OffsetPoppy.Colors.glassBg)
-                    .border(1.dp, OffsetPoppy.Colors.glassBorder, CircleShape)
-                    .padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                val tabs = listOf(
-                    Triple(AppTab.TEST, s.tabTest, Icons.Default.Keyboard),
-                    Triple(AppTab.SETTINGS, s.tabSettings, Icons.Default.Settings),
-                    Triple(AppTab.THEMES, s.tabThemes, Icons.Default.Palette),
-                    Triple(AppTab.SHORTCUTS, s.tabShortcuts, Icons.Default.Bolt)
-                )
-                tabs.forEach { (id, label, icon) ->
-                    val active = activeTab == id
-                    Column(
-                        modifier = Modifier
-                            .size(width = OffsetPoppy.Spacing.tabItemWidth, height = OffsetPoppy.Spacing.tabItemHeight)
-                            .clip(CircleShape)
-                            .background(if (active) OffsetPoppy.Colors.ink else Color.Transparent)
-                            .clickable { activeTab = id },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            icon,
-                            contentDescription = label,
-                            tint = if (active) OffsetPoppy.Colors.onInk else OffsetPoppy.Colors.ink,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = label,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) OffsetPoppy.Colors.onInk else OffsetPoppy.Colors.ink,
-                            maxLines = 1
-                        )
                     }
                 }
             }
@@ -745,7 +679,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 84.dp)
+                    .padding(bottom = 24.dp)
                     .shadow(8.dp, CircleShape)
                     .clip(CircleShape)
                     .background(OffsetPoppy.Colors.ink)

@@ -110,6 +110,7 @@ class RadeKeyImeService : InputMethodService(),
                         onKeyChar = { ch -> commitTypedChar(ch) },
                         onBackspace = { deleteOneGrapheme() },
                         onDeleteWord = { deleteWordBeforeCursor() },
+                        onDeletePhrase = { deletePhraseBeforeCursor() },
                         onSpace = { commitSpace() },
                         onEnter = { commitEnter() },
                         onMoveCaret = { delta, _ -> moveCaret(delta) },
@@ -136,6 +137,9 @@ class RadeKeyImeService : InputMethodService(),
                             val next = settings.copy(inputMode = enabled[(curIdx + 1) % enabled.size])
                             settings = next
                             ImeSystemHelper.saveSettings(ImeSystemHelper.prefs(this@RadeKeyImeService), next)
+                        },
+                        onLongPressGlobe = {
+                            ImeSystemHelper.showInputMethodPicker(this@RadeKeyImeService)
                         },
                         onToggleOneHanded = { side ->
                             val next = settings.copy(
@@ -323,6 +327,23 @@ class RadeKeyImeService : InputMethodService(),
         val trimmed = before.replace(Regex("\\s+$"), "")
         val nextBefore = trimmed.replace(Regex("[^\\s]+$"), "")
         ic.deleteSurroundingText(before.length - nextBefore.length, 0)
+        syncTextState()
+        if (textBeforeCursor.isEmpty() && settings.autoCapitalize) shiftState = ShiftState.ONCE
+    }
+
+    private fun deletePhraseBeforeCursor() {
+        val ic: InputConnection = currentInputConnection ?: return
+        SoundEffects.playKeyFeedback(this, SoundEffects.KeyFeedbackKind.BACKSPACE, settings.soundPreset, settings.vibrate)
+        if (hasSelection) {
+            ic.commitText("", 1)
+            syncTextState()
+            return
+        }
+        val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""
+        if (before.isEmpty()) return
+        val start = TypingEngine.getPhraseDeleteStart(before)
+        val removeCount = (before.length - start).coerceAtLeast(1)
+        ic.deleteSurroundingText(removeCount, 0)
         syncTextState()
         if (textBeforeCursor.isEmpty() && settings.autoCapitalize) shiftState = ShiftState.ONCE
     }

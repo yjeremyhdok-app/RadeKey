@@ -8,8 +8,12 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import com.yjorimhdok.radekey.model.AppLanguage
 import com.yjorimhdok.radekey.model.ClipboardItem
+import com.yjorimhdok.radekey.model.CornerRadiusPreset
 import com.yjorimhdok.radekey.model.InputMode
+import com.yjorimhdok.radekey.model.KeyFontScale
+import com.yjorimhdok.radekey.model.KeyGapPreset
 import com.yjorimhdok.radekey.model.KeyVisualStyle
+import com.yjorimhdok.radekey.model.KeyboardAccentId
 import com.yjorimhdok.radekey.model.KeyboardHeightPreset
 import com.yjorimhdok.radekey.model.KeyboardSettings
 import com.yjorimhdok.radekey.model.KeyboardThemeId
@@ -28,6 +32,7 @@ object ImeSystemHelper {
     const val KEY_SHORTCUTS = "shortcuts"
     const val KEY_RECENT_EMOJIS = "recent_emojis"
     private const val KEY_MIGRATION_V2 = "migration_v2_done"
+    private const val KEY_MIGRATION_V3 = "migration_v3_done"
 
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -119,6 +124,32 @@ object ImeSystemHelper {
         editor.putBoolean(KEY_MIGRATION_V2, true).apply()
     }
 
+    private fun runModesMigrationV3Once(prefs: SharedPreferences) {
+        if (prefs.getBoolean(KEY_MIGRATION_V3, false)) return
+        val editor = prefs.edit()
+        prefs.getString(KEY_SETTINGS, null)?.let { raw ->
+            try {
+                val o = JSONObject(raw)
+                val filtered = buildList {
+                    add(InputMode.EDE.wireId)
+                    val arr = o.optJSONArray("enabledInputModes")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val id = arr.optString(i)
+                            if (id == InputMode.VI_TELEX.wireId) add(id)
+                        }
+                    }
+                }.distinct()
+                o.put("enabledInputModes", JSONArray(filtered))
+                if (o.optString("inputMode", "ede") !in filtered) {
+                    o.put("inputMode", InputMode.EDE.wireId)
+                }
+                editor.putString(KEY_SETTINGS, o.toString())
+            } catch (_: Exception) {}
+        }
+        editor.putBoolean(KEY_MIGRATION_V3, true).apply()
+    }
+
     fun defaultClipboard(): List<ClipboardItem> = emptyList()
 
     fun defaultShortcuts(): List<TextShortcut> = emptyList()
@@ -129,6 +160,13 @@ object ImeSystemHelper {
         .put("enabledInputModes", JSONArray(s.enabledInputModes.map { it.wireId }))
         .put("theme", s.theme.wireId)
         .put("keyStyle", s.keyStyle.wireId)
+        .put("accentColorId", s.accentColorId.wireId)
+        .put("cornerRadiusPreset", s.cornerRadiusPreset.wireId)
+        .put("keyFontScale", s.keyFontScale.wireId)
+        .put("keyGapPreset", s.keyGapPreset.wireId)
+        .put("showKeyHints", s.showKeyHints)
+        .put("keyElevation", s.keyElevation)
+        .put("showSpaceLabel", s.showSpaceLabel)
         .put("showNumberRow", s.showNumberRow)
         .put("showEdeQuickBar", s.showEdeQuickBar)
         .put("showKeyBorders", s.showKeyBorders)
@@ -145,6 +183,7 @@ object ImeSystemHelper {
 
     fun loadSettings(prefs: SharedPreferences): KeyboardSettings {
         runLegacyMigrationOnce(prefs)
+        runModesMigrationV3Once(prefs)
         val raw = prefs.getString(KEY_SETTINGS, null) ?: return KeyboardSettings()
         return try {
             val o = JSONObject(raw)
@@ -155,7 +194,7 @@ object ImeSystemHelper {
                         InputMode.entries.firstOrNull { it.wireId == id }?.let { add(it) }
                     }
                 }
-            }?.distinct() ?: listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN)
+            }?.distinct() ?: listOf(InputMode.EDE, InputMode.VI_TELEX)
             val safeModes = (listOf(InputMode.EDE) + parsedModes.filter { it != InputMode.EDE })
             val parsedMode = InputMode.fromWireId(o.optString("inputMode", "ede"))
             KeyboardSettings(
@@ -164,6 +203,13 @@ object ImeSystemHelper {
                 enabledInputModes = safeModes,
                 theme = KeyboardThemeId.fromWireId(o.optString("theme", "light")),
                 keyStyle = KeyVisualStyle.fromWireId(o.optString("keyStyle", "hybrid")),
+                accentColorId = KeyboardAccentId.fromWireId(o.optString("accentColorId", "auto")),
+                cornerRadiusPreset = CornerRadiusPreset.fromWireId(o.optString("cornerRadiusPreset", "rounded")),
+                keyFontScale = KeyFontScale.fromWireId(o.optString("keyFontScale", "normal")),
+                keyGapPreset = KeyGapPreset.fromWireId(o.optString("keyGapPreset", "normal")),
+                showKeyHints = o.optBoolean("showKeyHints", true),
+                keyElevation = o.optBoolean("keyElevation", true),
+                showSpaceLabel = o.optBoolean("showSpaceLabel", true),
                 showNumberRow = o.optBoolean("showNumberRow", false),
                 showEdeQuickBar = o.optBoolean("showEdeQuickBar", false),
                 showKeyBorders = o.optBoolean("showKeyBorders", true),
