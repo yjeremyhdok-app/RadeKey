@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Palette, Settings } from 'lucide-react';
+import { Keyboard, Palette, Settings, Zap } from 'lucide-react';
 import {
   ClipboardItem,
   INPUT_MODE_META,
@@ -23,9 +23,8 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { OnboardingFlow, OnboardingStep } from './components/OnboardingFlow';
 import { RadeKeyLogo } from './components/RadeKeyLogo';
 import { ShortcutsCard } from './components/ShortcutsCard';
-import { EdeGuideCard } from './components/EdeGuideCard';
 
-type AppTab = 'settings' | 'themes' | 'test';
+type AppTab = 'settings' | 'themes' | 'shortcuts' | 'test';
 
 const SETTINGS_STORAGE_KEY = 'radekey_android_settings_v1';
 const CLIPBOARD_STORAGE_KEY = 'radekey_android_clipboard_v1';
@@ -585,48 +584,62 @@ export default function App() {
   const tabs: { id: AppTab; label: string; icon: React.ReactNode }[] = [
     { id: 'settings', label: 'Cài đặt', icon: <Settings className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
     { id: 'themes', label: 'Giao diện', icon: <Palette className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
+    { id: 'shortcuts', label: 'Gõ tắt', icon: <Zap className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
     { id: 'test', label: 'Test', icon: <Keyboard className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
   ];
 
-  const pageTitle = activeTab === 'settings' ? 'Cài đặt' : 'Giao diện';
+  const pageTitle =
+    activeTab === 'settings'
+      ? 'Cài đặt'
+      : activeTab === 'themes'
+        ? 'Giao diện'
+        : 'Gõ tắt';
 
   return (
     <div
       className="min-h-screen flex flex-col"
       style={{ backgroundColor: canvas, color: ink }}
     >
-      {/* Top bar shown only on Cài đặt and Giao diện (hidden on Test tab) */}
+      {/* Top bar hidden on Test tab; title-only on Giao diện tab */}
       {activeTab !== 'test' && (
         <header className="sticky top-0 z-30 pt-3 pb-2 px-4 sm:px-6" style={{ backgroundColor: canvas }}>
-          <div className="max-w-[920px] mx-auto flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => {
-                setOnboardingStartStep('welcome');
-                setOnboardingActive(true);
-              }}
-              aria-label="Mở lại hướng dẫn thiết lập"
-              title="Thiết lập lại"
-              className="op-glass w-[44px] h-[44px] rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
-            >
-              <RadeKeyLogo size={26} />
-            </button>
+          {activeTab === 'themes' ? (
+            <div className="max-w-[920px] mx-auto flex items-center justify-center min-h-[44px]">
+              <h1 className="op-display text-[19px] leading-none truncate">
+                {pageTitle}
+              </h1>
+            </div>
+          ) : (
+            <div className="max-w-[920px] mx-auto flex items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setOnboardingStartStep('welcome');
+                  setOnboardingActive(true);
+                }}
+                aria-label="Mở lại hướng dẫn thiết lập"
+                title="Thiết lập lại"
+                className="op-glass w-[44px] h-[44px] rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
+              >
+                <RadeKeyLogo size={26} />
+              </button>
 
-            <h1 className="op-display text-[19px] leading-none truncate">
-              {pageTitle}
-            </h1>
+              <h1 className="op-display text-[19px] leading-none truncate">
+                {pageTitle}
+              </h1>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('test')}
-              aria-label="Mở Test văn bản"
-              title="Gõ thử"
-              className="w-[44px] h-[44px] rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
-              style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
-            >
-              <Keyboard className="w-[18px] h-[18px]" strokeWidth={2.3} />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('test')}
+                aria-label="Mở Test văn bản"
+                title="Gõ thử"
+                className="w-[44px] h-[44px] rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
+              >
+                <Keyboard className="w-[18px] h-[18px]" strokeWidth={2.3} />
+              </button>
+            </div>
+          )}
         </header>
       )}
 
@@ -655,24 +668,6 @@ export default function App() {
                 showToast('Đã khôi phục mặc định');
               }}
             />
-            <ShortcutsCard
-              shortcuts={shortcuts}
-              onAdd={(trigger, expansion) => {
-                setShortcuts((prev) => [
-                  { id: `s-${Date.now()}`, trigger, expansion, enabled: true },
-                  ...prev,
-                ]);
-                showToast(`Đã thêm phím tắt "${trigger}"`);
-              }}
-              onToggle={(id) =>
-                setShortcuts((prev) =>
-                  prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
-                )
-              }
-              onDelete={(id) =>
-                setShortcuts((prev) => prev.filter((s) => s.id !== id))
-              }
-            />
           </div>
         )}
 
@@ -690,6 +685,29 @@ export default function App() {
                 setActiveTab('test');
                 setKeyboardOpen(true);
               }}
+            />
+          </div>
+        )}
+
+        {activeTab === 'shortcuts' && (
+          <div className="flex flex-col gap-3.5 max-w-[760px] mx-auto">
+            <ShortcutsCard
+              shortcuts={shortcuts}
+              onAdd={(trigger, expansion) => {
+                setShortcuts((prev) => [
+                  { id: `s-${Date.now()}`, trigger, expansion, enabled: true },
+                  ...prev,
+                ]);
+                showToast(`Đã thêm phím tắt "${trigger}"`);
+              }}
+              onToggle={(id) =>
+                setShortcuts((prev) =>
+                  prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
+                )
+              }
+              onDelete={(id) =>
+                setShortcuts((prev) => prev.filter((s) => s.id !== id))
+              }
             />
           </div>
         )}
@@ -774,15 +792,11 @@ export default function App() {
                 />
               )}
             </div>
-
-            <div className="px-4 sm:px-0">
-              <EdeGuideCard />
-            </div>
           </div>
         )}
       </main>
 
-      {/* Offset Poppy floating glass capsule tab bar (3 tabs) */}
+      {/* Offset Poppy floating glass capsule tab bar (4 tabs) */}
       <div className="fixed bottom-3 left-0 right-0 z-40 flex justify-center px-3 pb-safe pointer-events-none">
         <nav
           aria-label="Điều hướng chính"
@@ -796,7 +810,7 @@ export default function App() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className="w-[96px] sm:w-[108px] h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors"
+                className="w-[78px] sm:w-[92px] h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors"
                 style={{
                   backgroundColor: active ? ink : 'transparent',
                   color: active ? OFFSET_POPPY.colors.onInk : ink,

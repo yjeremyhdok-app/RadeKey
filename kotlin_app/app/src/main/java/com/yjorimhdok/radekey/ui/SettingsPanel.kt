@@ -1,4 +1,4 @@
-package com.radekey.app.ui
+package com.yjorimhdok.radekey.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,28 +25,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.radekey.app.model.INPUT_MODE_META
-import com.radekey.app.model.InputMode
-import com.radekey.app.model.KEYBOARD_THEMES
-import com.radekey.app.model.KeyVisualStyle
-import com.radekey.app.model.KeyboardSettings
-import com.radekey.app.model.KeyboardThemeId
-import com.radekey.app.theme.OffsetPoppy
+import com.yjorimhdok.radekey.model.KEYBOARD_THEMES
+import com.yjorimhdok.radekey.model.KeyVisualStyle
+import com.yjorimhdok.radekey.model.KeyboardSettings
+import com.yjorimhdok.radekey.model.KeyboardThemeId
+import com.yjorimhdok.radekey.theme.OffsetPoppy
 
-private data class InputModeItem(val id: InputMode, val dotColor: Color, val label: String)
 private data class KeyStyleOption(val id: KeyVisualStyle, val label: String, val desc: String)
-
-private val INPUT_MODES = listOf(
-    InputModeItem(InputMode.EDE, OffsetPoppy.Colors.cyan, "Êđê"),
-    InputModeItem(InputMode.VI_TELEX, OffsetPoppy.Colors.magenta, "Telex"),
-    InputModeItem(InputMode.VI_VNI, OffsetPoppy.Colors.magenta, "VNI"),
-    InputModeItem(InputMode.EN, OffsetPoppy.Colors.yellow, "EN")
-)
 
 private val THEME_IDS = listOf(
     KeyboardThemeId.LIGHT,
@@ -135,14 +123,6 @@ fun SettingsPanel(
 
         // Themes view
         if (showThemes) {
-            ProofCanvas(
-                glyph = "Ƀ",
-                height = 230.dp,
-                interactive = true,
-                labelLeft = "Bản in thử CMY",
-                labelRight = "Kéo chấm mực"
-            )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,84 +283,6 @@ fun SettingsPanel(
 
         // Full Settings cards
         if (showSettings) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
-                    .background(OffsetPoppy.Colors.card)
-                    .padding(OffsetPoppy.Spacing.cardPadding),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Ngôn ngữ & kiểu gõ", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.ink)
-                    Row(
-                        modifier = Modifier.clickable { onReset() },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, null, tint = OffsetPoppy.Colors.secondary, modifier = Modifier.size(14.dp))
-                        Text("Mặc định", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.secondary)
-                    }
-                }
-
-                INPUT_MODES.chunked(2).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        row.forEach { m ->
-                            val active = settings.inputMode == m.id
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) OffsetPoppy.Colors.ink else OffsetPoppy.Colors.canvas)
-                                    .clickable { onChange(settings.copy(inputMode = m.id)) }
-                                    .padding(horizontal = 12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(m.dotColor)
-                                )
-                                Text(
-                                    text = m.label,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (active) OffsetPoppy.Colors.onInk else OffsetPoppy.Colors.ink,
-                                    modifier = Modifier.padding(start = 8.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = INPUT_MODE_META[settings.inputMode]?.label ?: "",
-                        fontSize = 12.sp,
-                        color = OffsetPoppy.Colors.secondary
-                    )
-                    if (settings.inputMode == InputMode.EDE) {
-                        Text(
-                            text = "bb→ƀ/Ƀ · cc→č/Č · dd→đ/Đ · ee→ê/Ê · oo→ô/Ô · aa→â/Â · ii→ĭ/Ĭ · uu→ŭ/Ŭ · ox→ŏ/Ŏ · ôx→ô̆/Ô̆ · âx→â̆/Â̆ · ow→ơ/Ơ",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.5.sp,
-                            lineHeight = 17.sp,
-                            color = OffsetPoppy.Colors.secondary
-                        )
-                    }
-                }
-            }
-
             // Toggle list with 22dp process-ink dots
             Column(
                 modifier = Modifier

@@ -1,4 +1,4 @@
-package com.radekey.app.theme
+package com.yjorimhdok.radekey.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -60,7 +60,7 @@ object OffsetPoppy {
         val rulerHeight = 30.dp
         val settingRow = 54.dp
         val ctaHeight = 56.dp
-        val tabItemWidth = 96.dp
+        val tabItemWidth = 78.dp
         val tabItemHeight = 52.dp
     }
 }

@@ -45,16 +45,7 @@ export const ShortcutsCard: React.FC<ShortcutsCardProps> = ({
       className="p-[18px] flex flex-col gap-3.5"
       style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-[17px] font-semibold">Từ điển gõ tắt</h3>
-        <span className="text-[12px] tabular-nums" style={{ color: secondary }}>
-          {shortcuts.filter((s) => s.enabled).length} / {shortcuts.length} đang bật
-        </span>
-      </div>
-
-      <p className="text-[12.5px] leading-snug -mt-1.5" style={{ color: secondary }}>
-        Gõ từ viết tắt rồi bấm phím Cách hoặc Enter để tự động mở rộng câu đầy đủ.
-      </p>
+      <h3 className="text-[17px] font-semibold">Từ điển gõ tắt</h3>
 
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
         <input
@@ -70,7 +61,7 @@ export const ShortcutsCard: React.FC<ShortcutsCardProps> = ({
           value={expansion}
           onChange={(e) => setExpansion(e.target.value)}
           placeholder="Nội dung (vd: Buôn Ma Thuột)"
-          className="h-11 px-4 rounded-full text-[13.5px] outline-none flex-1 min-w-0"
+          className="h-11 px-4 rounded-full text-[13.5px] outline-none sm:flex-1 shrink-0 min-w-0"
           style={{ backgroundColor: canvas, color: ink }}
         />
         <button

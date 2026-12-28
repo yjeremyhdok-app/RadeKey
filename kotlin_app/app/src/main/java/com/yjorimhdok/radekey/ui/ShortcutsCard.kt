@@ -1,4 +1,4 @@
-package com.radekey.app.ui
+package com.yjorimhdok.radekey.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,8 +39,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.radekey.app.model.TextShortcut
-import com.radekey.app.theme.OffsetPoppy
+import com.yjorimhdok.radekey.model.TextShortcut
+import com.yjorimhdok.radekey.theme.OffsetPoppy
 
 /**
  * 1:1 port of src/components/ShortcutsCard.tsx
@@ -82,29 +82,11 @@ fun ShortcutsCard(
             .padding(OffsetPoppy.Spacing.cardPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(
-                text = "Từ điển gõ tắt",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = OffsetPoppy.Colors.ink
-            )
-            Text(
-                text = "${shortcuts.count { it.enabled }} / ${shortcuts.size} đang bật",
-                fontSize = 12.sp,
-                color = OffsetPoppy.Colors.secondary
-            )
-        }
-
         Text(
-            text = "Gõ từ viết tắt rồi bấm phím Cách hoặc Enter để tự động mở rộng câu đầy đủ.",
-            fontSize = 12.5.sp,
-            lineHeight = 18.sp,
-            color = OffsetPoppy.Colors.secondary
+            text = "Từ điển gõ tắt",
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = OffsetPoppy.Colors.ink
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

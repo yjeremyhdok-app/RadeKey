@@ -1,4 +1,4 @@
-package com.radekey.app.ui
+package com.yjorimhdok.radekey.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -60,19 +60,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import com.radekey.app.engine.TypingEngine
-import com.radekey.app.model.ClipboardItem
-import com.radekey.app.model.INPUT_MODE_META
-import com.radekey.app.model.InputMode
-import com.radekey.app.model.KEYBOARD_THEMES
-import com.radekey.app.model.KeyVisualStyle
-import com.radekey.app.model.KeyboardLayer
-import com.radekey.app.model.KeyboardPanel
-import com.radekey.app.model.KeyboardSettings
-import com.radekey.app.model.KeyboardThemeTokens
-import com.radekey.app.model.OneHandedMode
-import com.radekey.app.model.ShiftState
-import com.radekey.app.theme.OffsetPoppy
+import com.yjorimhdok.radekey.engine.TypingEngine
+import com.yjorimhdok.radekey.model.ClipboardItem
+import com.yjorimhdok.radekey.model.INPUT_MODE_META
+import com.yjorimhdok.radekey.model.InputMode
+import com.yjorimhdok.radekey.model.KEYBOARD_THEMES
+import com.yjorimhdok.radekey.model.KeyVisualStyle
+import com.yjorimhdok.radekey.model.KeyboardLayer
+import com.yjorimhdok.radekey.model.KeyboardPanel
+import com.yjorimhdok.radekey.model.KeyboardSettings
+import com.yjorimhdok.radekey.model.KeyboardThemeTokens
+import com.yjorimhdok.radekey.model.OneHandedMode
+import com.yjorimhdok.radekey.model.ShiftState
+import com.yjorimhdok.radekey.theme.OffsetPoppy
 import kotlin.math.abs
 
 private val ROW_1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")

@@ -1,4 +1,4 @@
-package com.radekey.app
+package com.yjorimhdok.radekey
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Settings
@@ -51,32 +52,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.radekey.app.engine.SoundEffects
-import com.radekey.app.engine.Suggestions
-import com.radekey.app.engine.TypingEngine
-import com.radekey.app.model.AppTab
-import com.radekey.app.model.ClipboardItem
-import com.radekey.app.model.INPUT_MODE_META
-import com.radekey.app.model.InputMode
-import com.radekey.app.model.KeyVisualStyle
-import com.radekey.app.model.KeyboardHeightPreset
-import com.radekey.app.model.KeyboardSettings
-import com.radekey.app.model.KeyboardThemeId
-import com.radekey.app.model.OneHandedMode
-import com.radekey.app.model.SetupState
-import com.radekey.app.model.ShiftState
-import com.radekey.app.model.SoundPreset
-import com.radekey.app.model.TextShortcut
-import com.radekey.app.theme.OffsetPoppy
-import com.radekey.app.ui.AndroidKeyboard
-import com.radekey.app.ui.CmyTriDots
-import com.radekey.app.ui.EdeGuideCard
-import com.radekey.app.ui.OnboardingFlow
-import com.radekey.app.ui.OnboardingStep
-import com.radekey.app.ui.PreviewStage
-import com.radekey.app.ui.RadeKeyLogo
-import com.radekey.app.ui.SettingsPanel
-import com.radekey.app.ui.ShortcutsCard
+import com.yjorimhdok.radekey.engine.SoundEffects
+import com.yjorimhdok.radekey.engine.Suggestions
+import com.yjorimhdok.radekey.engine.TypingEngine
+import com.yjorimhdok.radekey.model.AppTab
+import com.yjorimhdok.radekey.model.ClipboardItem
+import com.yjorimhdok.radekey.model.INPUT_MODE_META
+import com.yjorimhdok.radekey.model.InputMode
+import com.yjorimhdok.radekey.model.KeyVisualStyle
+import com.yjorimhdok.radekey.model.KeyboardHeightPreset
+import com.yjorimhdok.radekey.model.KeyboardSettings
+import com.yjorimhdok.radekey.model.KeyboardThemeId
+import com.yjorimhdok.radekey.model.OneHandedMode
+import com.yjorimhdok.radekey.model.SetupState
+import com.yjorimhdok.radekey.model.ShiftState
+import com.yjorimhdok.radekey.model.SoundPreset
+import com.yjorimhdok.radekey.model.TextShortcut
+import com.yjorimhdok.radekey.theme.OffsetPoppy
+import com.yjorimhdok.radekey.ui.AndroidKeyboard
+import com.yjorimhdok.radekey.ui.CmyTriDots
+import com.yjorimhdok.radekey.ui.OnboardingFlow
+import com.yjorimhdok.radekey.ui.OnboardingStep
+import com.yjorimhdok.radekey.ui.PreviewStage
+import com.yjorimhdok.radekey.ui.RadeKeyLogo
+import com.yjorimhdok.radekey.ui.SettingsPanel
+import com.yjorimhdok.radekey.ui.ShortcutsCard
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -430,46 +430,69 @@ fun RadeKeyApp() {
             .statusBarsPadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar shown only on Cài đặt and Giao diện (hidden on Test tab)
+            // Top bar hidden on Test tab; title-only on Giao diện tab
             if (activeTab != AppTab.TEST) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                val pageTitle = when (activeTab) {
+                    AppTab.SETTINGS -> "Cài đặt"
+                    AppTab.THEMES -> "Giao diện"
+                    AppTab.SHORTCUTS -> "Gõ tắt"
+                    AppTab.TEST -> ""
+                }
+                if (activeTab == AppTab.THEMES) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(OffsetPoppy.Colors.glassBg)
-                            .border(1.dp, OffsetPoppy.Colors.glassBorder, CircleShape)
-                            .clickable {
-                                onboardingStartStep = OnboardingStep.WELCOME
-                                onboardingActive = true
-                            },
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .height(44.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        RadeKeyLogo(size = 26.dp)
+                        Text(
+                            text = pageTitle,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = OffsetPoppy.Colors.ink
+                        )
                     }
-
-                    Text(
-                        text = if (activeTab == AppTab.SETTINGS) "Cài đặt" else "Giao diện",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = OffsetPoppy.Colors.ink
-                    )
-
-                    Box(
+                } else {
+                    Row(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(OffsetPoppy.Colors.ink)
-                            .clickable { activeTab = AppTab.TEST },
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Keyboard, "Mở Test văn bản", tint = OffsetPoppy.Colors.onInk, modifier = Modifier.size(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(OffsetPoppy.Colors.glassBg)
+                                .border(1.dp, OffsetPoppy.Colors.glassBorder, CircleShape)
+                                .clickable {
+                                    onboardingStartStep = OnboardingStep.WELCOME
+                                    onboardingActive = true
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            RadeKeyLogo(size = 26.dp)
+                        }
+
+                        Text(
+                            text = pageTitle,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = OffsetPoppy.Colors.ink
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(OffsetPoppy.Colors.ink)
+                                .clickable { activeTab = AppTab.TEST },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Keyboard, "Mở Test văn bản", tint = OffsetPoppy.Colors.onInk, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -503,19 +526,6 @@ fun RadeKeyApp() {
                                     onboardingActive = true
                                 }
                             )
-                            ShortcutsCard(
-                                shortcuts = shortcuts,
-                                onAdd = { trigger, expansion ->
-                                    saveShortcuts(listOf(TextShortcut("s-${System.currentTimeMillis()}", trigger, expansion, true)) + shortcuts)
-                                    toast = "Đã thêm phím tắt \"$trigger\""
-                                },
-                                onToggle = { id ->
-                                    saveShortcuts(shortcuts.map { if (it.id == id) it.copy(enabled = !it.enabled) else it })
-                                },
-                                onDelete = { id ->
-                                    saveShortcuts(shortcuts.filterNot { it.id == id })
-                                }
-                            )
                         }
                     }
 
@@ -535,6 +545,27 @@ fun RadeKeyApp() {
                                 onGoToTest = {
                                     activeTab = AppTab.TEST
                                     keyboardOpen = true
+                                }
+                            )
+                        }
+                    }
+
+                    AppTab.SHORTCUTS -> {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            ShortcutsCard(
+                                shortcuts = shortcuts,
+                                onAdd = { trigger, expansion ->
+                                    saveShortcuts(listOf(TextShortcut("s-${System.currentTimeMillis()}", trigger, expansion, true)) + shortcuts)
+                                    toast = "Đã thêm phím tắt \"$trigger\""
+                                },
+                                onToggle = { id ->
+                                    saveShortcuts(shortcuts.map { if (it.id == id) it.copy(enabled = !it.enabled) else it })
+                                },
+                                onDelete = { id ->
+                                    saveShortcuts(shortcuts.filterNot { it.id == id })
                                 }
                             )
                         }
@@ -636,17 +667,13 @@ fun RadeKeyApp() {
                                     )
                                 }
                             }
-
-                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                                EdeGuideCard()
-                            }
                         }
                     }
                 }
             }
         }
 
-        // Offset Poppy floating glass capsule tab bar (3 tabs: Cài đặt, Giao diện, Test)
+        // Offset Poppy floating glass capsule tab bar (4 tabs: Cài đặt, Giao diện, Gõ tắt, Test)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -665,6 +692,7 @@ fun RadeKeyApp() {
                 val tabs = listOf(
                     Triple(AppTab.SETTINGS, "Cài đặt", Icons.Default.Settings),
                     Triple(AppTab.THEMES, "Giao diện", Icons.Default.Palette),
+                    Triple(AppTab.SHORTCUTS, "Gõ tắt", Icons.Default.Bolt),
                     Triple(AppTab.TEST, "Test", Icons.Default.Keyboard)
                 )
                 tabs.forEach { (id, label, icon) ->

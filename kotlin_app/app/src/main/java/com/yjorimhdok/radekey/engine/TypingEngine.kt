@@ -1,6 +1,6 @@
-package com.radekey.app.engine
+package com.yjorimhdok.radekey.engine
 
-import com.radekey.app.model.InputMode
+import com.yjorimhdok.radekey.model.InputMode
 import java.text.BreakIterator
 import java.text.Normalizer
 import java.util.Locale

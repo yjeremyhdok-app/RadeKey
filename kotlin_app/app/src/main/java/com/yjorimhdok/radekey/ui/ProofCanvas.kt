@@ -1,4 +1,4 @@
-package com.radekey.app.ui
+package com.yjorimhdok.radekey.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.radekey.app.theme.OffsetPoppy
+import com.yjorimhdok.radekey.theme.OffsetPoppy
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min

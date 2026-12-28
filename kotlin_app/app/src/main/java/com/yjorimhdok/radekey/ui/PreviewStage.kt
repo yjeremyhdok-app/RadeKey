@@ -1,4 +1,4 @@
-package com.radekey.app.ui
+package com.yjorimhdok.radekey.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,8 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.radekey.app.model.InputMode
-import com.radekey.app.theme.OffsetPoppy
+import com.yjorimhdok.radekey.model.InputMode
+import com.yjorimhdok.radekey.theme.OffsetPoppy
 
 /**
  * 1:1 port of updated src/components/PreviewStage.tsx

@@ -1,4 +1,4 @@
-package com.radekey.app.model
+package com.yjorimhdok.radekey.model
 
 import androidx.compose.ui.graphics.Color
 
@@ -99,6 +99,7 @@ enum class KeyVisualStyle(val wireId: String) {
 enum class AppTab {
     SETTINGS,
     THEMES,
+    SHORTCUTS,
     TEST
 }
 

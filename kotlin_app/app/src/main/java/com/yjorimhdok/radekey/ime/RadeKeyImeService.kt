@@ -1,4 +1,4 @@
-package com.radekey.app.ime
+package com.yjorimhdok.radekey.ime
 
 import android.inputmethodservice.InputMethodService
 import android.view.View
@@ -7,15 +7,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
-import com.radekey.app.engine.SoundEffects
-import com.radekey.app.engine.Suggestions
-import com.radekey.app.engine.TypingEngine
-import com.radekey.app.model.ClipboardItem
-import com.radekey.app.model.InputMode
-import com.radekey.app.model.KeyboardSettings
-import com.radekey.app.model.OneHandedMode
-import com.radekey.app.model.ShiftState
-import com.radekey.app.ui.AndroidKeyboard
+import com.yjorimhdok.radekey.engine.SoundEffects
+import com.yjorimhdok.radekey.engine.Suggestions
+import com.yjorimhdok.radekey.engine.TypingEngine
+import com.yjorimhdok.radekey.model.ClipboardItem
+import com.yjorimhdok.radekey.model.InputMode
+import com.yjorimhdok.radekey.model.KeyboardSettings
+import com.yjorimhdok.radekey.model.OneHandedMode
+import com.yjorimhdok.radekey.model.ShiftState
+import com.yjorimhdok.radekey.ui.AndroidKeyboard
 
 /**
  * Android System InputMethodService wrapping the exact Compose AndroidKeyboard & TypingEngine.

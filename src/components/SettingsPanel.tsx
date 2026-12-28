@@ -1,15 +1,12 @@
 import React from 'react';
-import { ChevronRight, RotateCcw } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import {
-  INPUT_MODE_META,
-  InputMode,
   KEYBOARD_THEMES,
   KeyboardSettings,
   KeyboardThemeId,
   KeyVisualStyle,
 } from '../types/keyboard';
 import { OFFSET_POPPY } from '../theme/offsetPoppy';
-import { ProofCanvas } from './ProofCanvas';
 
 interface SettingsPanelProps {
   settings: KeyboardSettings;
@@ -21,13 +18,6 @@ interface SettingsPanelProps {
   onReplayOnboarding?: () => void;
   onGoToTest?: () => void;
 }
-
-const INPUT_MODES: { id: InputMode; inkColor: string; label: string }[] = [
-  { id: 'ede', inkColor: OFFSET_POPPY.colors.cyan, label: 'Êđê' },
-  { id: 'vi-telex', inkColor: OFFSET_POPPY.colors.magenta, label: 'Telex' },
-  { id: 'vi-vni', inkColor: OFFSET_POPPY.colors.magenta, label: 'VNI' },
-  { id: 'en', inkColor: OFFSET_POPPY.colors.yellow, label: 'EN' },
-];
 
 const THEME_IDS: KeyboardThemeId[] = ['light', 'dark', 'ocean', 'forest', 'clay', 'amoled'];
 
@@ -200,14 +190,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       {/* Themes view */}
       {showThemes && (
         <>
-          <ProofCanvas
-            glyph="Ƀ"
-            height={230}
-            interactive
-            labelLeft="Bản in thử CMY"
-            labelRight="Kéo chấm mực"
-          />
-
           <div
             className="p-[18px] flex flex-col gap-3.5"
             style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
@@ -332,58 +314,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       {/* Full Settings cards */}
       {showSettings && (
         <>
-          {/* Language & Input Mode */}
-          <div
-            className="p-[18px] flex flex-col gap-3.5"
-            style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[17px] font-semibold">Ngôn ngữ & kiểu gõ</h3>
-              <button
-                type="button"
-                onClick={onReset}
-                className="flex items-center gap-1 text-[12px] font-medium hover:opacity-70 transition-opacity"
-                style={{ color: secondary }}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Mặc định
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {INPUT_MODES.map((m) => {
-                const active = settings.inputMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => onChange({ inputMode: m.id })}
-                    className="h-11 px-3 rounded-full text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
-                    style={{
-                      backgroundColor: active ? ink : canvas,
-                      color: active ? OFFSET_POPPY.colors.onInk : ink,
-                    }}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: m.inkColor }}
-                    />
-                    <span>{m.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <p className="text-[12px] leading-relaxed" style={{ color: secondary }}>
-              <span>{INPUT_MODE_META[settings.inputMode].label}</span>
-              {settings.inputMode === 'ede' && (
-                <span className="font-mono">
-                  {' · '}bb→ƀ/Ƀ · cc→č/Č · dd→đ/Đ · ee→ê/Ê · oo→ô/Ô · aa→â/Â · ii→ĭ/Ĭ · uu→ŭ/Ŭ · ox→ŏ/Ŏ · ôx→ô̆/Ô̆ · âx→â̆/Â̆ · ow→ơ/Ơ
-                </span>
-              )}
-            </p>
-          </div>
-
           {/* Toggle list with 22px process-ink dots */}
           <div
             className="px-[18px] py-2 divide-y"

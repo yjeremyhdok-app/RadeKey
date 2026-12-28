@@ -1,4 +1,4 @@
-package com.radekey.app.ui
+package com.yjorimhdok.radekey.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,8 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.radekey.app.model.ClipboardItem
-import com.radekey.app.model.KeyboardThemeTokens
+import com.yjorimhdok.radekey.model.ClipboardItem
+import com.yjorimhdok.radekey.model.KeyboardThemeTokens
 
 /**
  * 1:1 port of src/components/ClipboardPanel.tsx
