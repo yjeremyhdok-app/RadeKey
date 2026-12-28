@@ -35,12 +35,16 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.yjorimhdok.radekey.engine.SoundEffects
 import com.yjorimhdok.radekey.engine.Suggestions
 import com.yjorimhdok.radekey.engine.TypingEngine
+import com.yjorimhdok.radekey.ime.ImeSystemHelper
 import com.yjorimhdok.radekey.model.AppTab
 import com.yjorimhdok.radekey.model.ClipboardItem
 import com.yjorimhdok.radekey.model.INPUT_MODE_META
@@ -78,14 +83,6 @@ import com.yjorimhdok.radekey.ui.RadeKeyLogo
 import com.yjorimhdok.radekey.ui.SettingsPanel
 import com.yjorimhdok.radekey.ui.ShortcutsCard
 import kotlinx.coroutines.delay
-import org.json.JSONArray
-import org.json.JSONObject
-
-private const val PREFS_NAME = "radekey_android_prefs_v1"
-private const val KEY_SETTINGS = "settings"
-private const val KEY_CLIPBOARD = "clipboard"
-private const val KEY_SETUP = "setup"
-private const val KEY_SHORTCUTS = "shortcuts"
 
 private val INPUT_CYCLE = listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN)
 
@@ -96,17 +93,6 @@ private val VOICE_SAMPLES = mapOf(
     InputMode.EN to "Testing RadeKey keyboard right now."
 )
 
-private fun defaultClipboard(): List<ClipboardItem> = listOf(
-    ClipboardItem("c1", "Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Êđê và tiếng Việt Telex.", true, System.currentTimeMillis() - 100000L),
-    ClipboardItem("c2", "Klei mơak kơ ih — Chúc bạn một ngày thật vui vẻ.", false, System.currentTimeMillis() - 60000L)
-)
-
-private fun defaultShortcuts(): List<TextShortcut> = listOf(
-    TextShortcut("s1", "rk", "RadeKey", true),
-    TextShortcut("s2", "bmt", "Buôn Ma Thuột", true),
-    TextShortcut("s3", "kmk", "Klei mơak kơ ih", true),
-    TextShortcut("s4", "xc", "Xin chào bạn", true)
-)
 
 /**
  * 1:1 port of updated src/App.tsx
@@ -124,54 +110,57 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun RadeKeyApp() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    val prefs = remember { ImeSystemHelper.prefs(context) }
 
-    var setup by remember { mutableStateOf(loadSetup(prefs)) }
+    var setup by remember { mutableStateOf(ImeSystemHelper.loadSetup(prefs, context)) }
     var onboardingActive by remember { mutableStateOf(true) }
     var onboardingStartStep by remember { mutableStateOf(OnboardingStep.SPLASH) }
     var returningSplash by remember { mutableStateOf(setup.completed) }
 
-    var activeTab by remember { mutableStateOf(AppTab.SETTINGS) }
-    var settings by remember { mutableStateOf(loadSettings(prefs)) }
+    var activeTab by remember { mutableStateOf(AppTab.TEST) }
+    var settings by remember { mutableStateOf(ImeSystemHelper.loadSettings(prefs)) }
     var textFieldValue by remember { mutableStateOf(TextFieldValue("")) }
     var shiftState by remember { mutableStateOf(ShiftState.ONCE) }
     var keyboardOpen by remember { mutableStateOf(true) }
-    var clipboardItems by remember { mutableStateOf(loadClipboard(prefs)) }
-    var shortcuts by remember { mutableStateOf(loadShortcuts(prefs)) }
+    var clipboardItems by remember { mutableStateOf(ImeSystemHelper.loadClipboard(prefs)) }
+    var shortcuts by remember { mutableStateOf(ImeSystemHelper.loadShortcuts(prefs)) }
     var toast by remember { mutableStateOf<String?>(null) }
     var lastSpaceMs by remember { mutableLongStateOf(0L) }
 
     fun saveSettings(next: KeyboardSettings) {
         settings = next
-        prefs.edit().putString(KEY_SETTINGS, serializeSettings(next)).apply()
+        ImeSystemHelper.saveSettings(prefs, next)
     }
 
     fun saveSetup(next: SetupState) {
         setup = next
-        prefs.edit().putString(KEY_SETUP, JSONObject()
-            .put("completed", next.completed)
-            .put("systemEnabled", next.systemEnabled)
-            .put("isDefaultKeyboard", next.isDefaultKeyboard)
-            .toString()
-        ).apply()
+        ImeSystemHelper.saveSetup(prefs, next)
     }
 
     fun saveClipboard(next: List<ClipboardItem>) {
         clipboardItems = next
-        val arr = JSONArray()
-        next.forEach {
-            arr.put(JSONObject().put("id", it.id).put("text", it.text).put("pinned", it.pinned).put("createdAt", it.createdAt))
-        }
-        prefs.edit().putString(KEY_CLIPBOARD, arr.toString()).apply()
+        ImeSystemHelper.saveClipboard(prefs, next)
     }
 
     fun saveShortcuts(next: List<TextShortcut>) {
         shortcuts = next
-        val arr = JSONArray()
-        next.forEach {
-            arr.put(JSONObject().put("id", it.id).put("trigger", it.trigger).put("expansion", it.expansion).put("enabled", it.enabled))
+        ImeSystemHelper.saveShortcuts(prefs, next)
+    }
+
+    // Keep systemEnabled / isDefaultKeyboard synced with real Android Settings on every resume
+    DisposableEffect(context) {
+        val owner = context as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val realEnabled = ImeSystemHelper.isRadeKeyEnabled(context)
+                val realDefault = ImeSystemHelper.isRadeKeyDefault(context)
+                if (realEnabled != setup.systemEnabled || realDefault != setup.isDefaultKeyboard) {
+                    saveSetup(setup.copy(systemEnabled = realEnabled, isDefaultKeyboard = realDefault))
+                }
+            }
         }
-        prefs.edit().putString(KEY_SHORTCUTS, arr.toString()).apply()
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
 
     LaunchedEffect(toast) {
@@ -416,7 +405,7 @@ fun RadeKeyApp() {
                 saveSetup(setup.copy(completed = true))
                 onboardingActive = false
                 onboardingStartStep = OnboardingStep.SPLASH
-                activeTab = AppTab.SETTINGS
+                activeTab = AppTab.TEST
                 toast = "Đã sẵn sàng dùng RadeKey"
             }
         )
@@ -497,15 +486,118 @@ fun RadeKeyApp() {
                 }
             }
 
-            // Main scrollable content
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 112.dp)
-            ) {
-                when (activeTab) {
+            // Main content area: Test tab fills height with keyboard docked at bottom; other tabs scroll
+            if (activeTab == AppTab.TEST) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(bottom = 84.dp)
+                        .background(OffsetPoppy.Colors.card)
+                ) {
+                    PreviewStage(
+                        inputMode = settings.inputMode,
+                        textFieldValue = textFieldValue,
+                        keyboardOpen = keyboardOpen,
+                        onValueChange = { textFieldValue = it },
+                        onOpenKeyboard = { keyboardOpen = true },
+                        onLoadSample = { kind ->
+                            val sample = if (kind == "ede") {
+                                "Klei mơak kơ aê, amĭ ama. Bĭ ƀăng čơh đưm."
+                            } else {
+                                "Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Việt Telex và tiếng Êđê."
+                            }
+                            saveSettings(settings.copy(inputMode = if (kind == "ede") InputMode.EDE else InputMode.VI_TELEX))
+                            textFieldValue = TextFieldValue(sample, TextRange(sample.length))
+                            keyboardOpen = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    if (keyboardOpen) {
+                        AndroidKeyboard(
+                            settings = settings,
+                            suggestions = suggestions,
+                            currentText = textFieldValue.text,
+                            clipboardItems = clipboardItems,
+                            shiftState = shiftState,
+                            hasSelection = textFieldValue.selection.start != textFieldValue.selection.end,
+                            onShiftChange = { shiftState = it },
+                            onKeyChar = { applyChar(it) },
+                            onBackspace = { handleBackspace() },
+                            onDeleteWord = { handleDeleteWord() },
+                            onSpace = { handleSpace() },
+                            onEnter = { handleEnter() },
+                            onMoveCaret = { d, ext -> handleMoveCaret(d, ext) },
+                            onMoveLine = { handleMoveLine(it) },
+                            onMoveEdge = { edge ->
+                                val pos = if (edge == "start") 0 else textFieldValue.text.length
+                                textFieldValue = textFieldValue.copy(selection = TextRange(pos))
+                            },
+                            onSelectAll = {
+                                textFieldValue = textFieldValue.copy(selection = TextRange(0, textFieldValue.text.length))
+                            },
+                            onCopyText = { handleCopyText() },
+                            onCutText = { handleCutText() },
+                            onPasteSystem = { handlePasteSystem() },
+                            onSuggestionPick = { word ->
+                                SoundEffects.playKeyFeedback(context, SoundEffects.KeyFeedbackKind.FN, settings.soundPreset, settings.vibrate)
+                                val res = TypingEngine.replaceActiveWord(
+                                    textFieldValue.text,
+                                    textFieldValue.selection.start,
+                                    textFieldValue.selection.start,
+                                    word,
+                                    true
+                                )
+                                textFieldValue = TextFieldValue(res.text, TextRange(res.caret))
+                                if (shiftState == ShiftState.ONCE) shiftState = ShiftState.OFF
+                            },
+                            onCycleInputMode = {
+                                SoundEffects.playKeyFeedback(context, SoundEffects.KeyFeedbackKind.FN, settings.soundPreset, settings.vibrate)
+                                val next = INPUT_CYCLE[(INPUT_CYCLE.indexOf(settings.inputMode) + 1) % INPUT_CYCLE.size]
+                                saveSettings(settings.copy(inputMode = next))
+                                toast = "Đã chuyển sang ${INPUT_MODE_META[next]?.label}"
+                            },
+                            onToggleOneHanded = { side ->
+                                val next = side ?: if (settings.oneHanded == OneHandedMode.OFF) OneHandedMode.RIGHT else OneHandedMode.OFF
+                                saveSettings(settings.copy(oneHanded = next))
+                            },
+                            onOpenSettings = { activeTab = AppTab.SETTINGS },
+                            onVoiceSimulate = {
+                                handlePasteClipboard(VOICE_SAMPLES[settings.inputMode] ?: "")
+                                toast = "Đã chèn câu mẫu giọng nói"
+                            },
+                            onPasteClipboard = { handlePasteClipboard(it) },
+                            onTogglePinClipboard = { id ->
+                                saveClipboard(clipboardItems.map { if (it.id == id) it.copy(pinned = !it.pinned) else it })
+                            },
+                            onDeleteClipboard = { id ->
+                                saveClipboard(clipboardItems.filterNot { it.id == id })
+                            },
+                            onSaveCurrentToClipboard = {
+                                val trimmed = textFieldValue.text.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    saveClipboard(
+                                        listOf(ClipboardItem("c-${System.currentTimeMillis()}", trimmed, false, System.currentTimeMillis())) +
+                                            clipboardItems.filter { it.text != trimmed }
+                                    )
+                                    toast = "Đã lưu vào bộ nhớ tạm"
+                                }
+                            },
+                            onCollapse = { keyboardOpen = false }
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 112.dp)
+                ) {
+                    when (activeTab) {
                     AppTab.SETTINGS -> {
                         Column(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -571,109 +663,13 @@ fun RadeKeyApp() {
                         }
                     }
 
-                    AppTab.TEST -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Column(modifier = Modifier.fillMaxWidth().background(OffsetPoppy.Colors.card)) {
-                                PreviewStage(
-                                    inputMode = settings.inputMode,
-                                    textFieldValue = textFieldValue,
-                                    keyboardOpen = keyboardOpen,
-                                    onValueChange = { textFieldValue = it },
-                                    onOpenKeyboard = { keyboardOpen = true },
-                                    onLoadSample = { kind ->
-                                        val sample = if (kind == "ede") {
-                                            "Klei mơak kơ aê, amĭ ama. Bĭ ƀăng čơh đưm."
-                                        } else {
-                                            "Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Việt Telex và tiếng Êđê."
-                                        }
-                                        saveSettings(settings.copy(inputMode = if (kind == "ede") InputMode.EDE else InputMode.VI_TELEX))
-                                        textFieldValue = TextFieldValue(sample, TextRange(sample.length))
-                                        keyboardOpen = true
-                                    }
-                                )
-
-                                if (keyboardOpen) {
-                                    AndroidKeyboard(
-                                        settings = settings,
-                                        suggestions = suggestions,
-                                        currentText = textFieldValue.text,
-                                        clipboardItems = clipboardItems,
-                                        shiftState = shiftState,
-                                        hasSelection = textFieldValue.selection.start != textFieldValue.selection.end,
-                                        translateApiBaseUrl = "https://ais-dev-scpz3dhmrwdic24su7oysw-422026861677.asia-northeast1.run.app",
-                                        onShiftChange = { shiftState = it },
-                                        onKeyChar = { applyChar(it) },
-                                        onBackspace = { handleBackspace() },
-                                        onDeleteWord = { handleDeleteWord() },
-                                        onSpace = { handleSpace() },
-                                        onEnter = { handleEnter() },
-                                        onMoveCaret = { d, ext -> handleMoveCaret(d, ext) },
-                                        onMoveLine = { handleMoveLine(it) },
-                                        onMoveEdge = { edge ->
-                                            val pos = if (edge == "start") 0 else textFieldValue.text.length
-                                            textFieldValue = textFieldValue.copy(selection = TextRange(pos))
-                                        },
-                                        onSelectAll = {
-                                            textFieldValue = textFieldValue.copy(selection = TextRange(0, textFieldValue.text.length))
-                                        },
-                                        onCopyText = { handleCopyText() },
-                                        onCutText = { handleCutText() },
-                                        onPasteSystem = { handlePasteSystem() },
-                                        onSuggestionPick = { word ->
-                                            SoundEffects.playKeyFeedback(context, SoundEffects.KeyFeedbackKind.FN, settings.soundPreset, settings.vibrate)
-                                            val res = TypingEngine.replaceActiveWord(
-                                                textFieldValue.text,
-                                                textFieldValue.selection.start,
-                                                textFieldValue.selection.start,
-                                                word,
-                                                true
-                                            )
-                                            textFieldValue = TextFieldValue(res.text, TextRange(res.caret))
-                                            if (shiftState == ShiftState.ONCE) shiftState = ShiftState.OFF
-                                        },
-                                        onCycleInputMode = {
-                                            SoundEffects.playKeyFeedback(context, SoundEffects.KeyFeedbackKind.FN, settings.soundPreset, settings.vibrate)
-                                            val next = INPUT_CYCLE[(INPUT_CYCLE.indexOf(settings.inputMode) + 1) % INPUT_CYCLE.size]
-                                            saveSettings(settings.copy(inputMode = next))
-                                            toast = "Đã chuyển sang ${INPUT_MODE_META[next]?.label}"
-                                        },
-                                        onToggleOneHanded = { side ->
-                                            val next = side ?: if (settings.oneHanded == OneHandedMode.OFF) OneHandedMode.RIGHT else OneHandedMode.OFF
-                                            saveSettings(settings.copy(oneHanded = next))
-                                        },
-                                        onOpenSettings = { activeTab = AppTab.SETTINGS },
-                                        onVoiceSimulate = {
-                                            handlePasteClipboard(VOICE_SAMPLES[settings.inputMode] ?: "")
-                                            toast = "Đã chèn câu mẫu giọng nói"
-                                        },
-                                        onPasteClipboard = { handlePasteClipboard(it) },
-                                        onTogglePinClipboard = { id ->
-                                            saveClipboard(clipboardItems.map { if (it.id == id) it.copy(pinned = !it.pinned) else it })
-                                        },
-                                        onDeleteClipboard = { id ->
-                                            saveClipboard(clipboardItems.filterNot { it.id == id })
-                                        },
-                                        onSaveCurrentToClipboard = {
-                                            val trimmed = textFieldValue.text.trim()
-                                            if (trimmed.isNotEmpty()) {
-                                                saveClipboard(
-                                                    listOf(ClipboardItem("c-${System.currentTimeMillis()}", trimmed, false, System.currentTimeMillis())) +
-                                                        clipboardItems.filter { it.text != trimmed }
-                                                )
-                                                toast = "Đã lưu vào bộ nhớ tạm"
-                                            }
-                                        },
-                                        onCollapse = { keyboardOpen = false }
-                                    )
-                                }
-                            }
-                        }
+                        AppTab.TEST -> Unit
                     }
                 }
             }
         }
 
-        // Offset Poppy floating glass capsule tab bar (4 tabs: Cài đặt, Giao diện, Gõ tắt, Test)
+        // Offset Poppy floating glass capsule tab bar (4 tabs: Test, Cài đặt, Giao diện, Gõ tắt)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -690,10 +686,10 @@ fun RadeKeyApp() {
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val tabs = listOf(
+                    Triple(AppTab.TEST, "Test", Icons.Default.Keyboard),
                     Triple(AppTab.SETTINGS, "Cài đặt", Icons.Default.Settings),
                     Triple(AppTab.THEMES, "Giao diện", Icons.Default.Palette),
-                    Triple(AppTab.SHORTCUTS, "Gõ tắt", Icons.Default.Bolt),
-                    Triple(AppTab.TEST, "Test", Icons.Default.Keyboard)
+                    Triple(AppTab.SHORTCUTS, "Gõ tắt", Icons.Default.Bolt)
                 )
                 tabs.forEach { (id, label, icon) ->
                     val active = activeTab == id
@@ -740,91 +736,5 @@ fun RadeKeyApp() {
                 Text(msg, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.onInk)
             }
         }
-    }
-}
-
-private fun serializeSettings(s: KeyboardSettings): String = JSONObject()
-    .put("inputMode", s.inputMode.wireId)
-    .put("theme", s.theme.wireId)
-    .put("keyStyle", s.keyStyle.wireId)
-    .put("showNumberRow", s.showNumberRow)
-    .put("showKeyBorders", s.showKeyBorders)
-    .put("showKeyPopup", s.showKeyPopup)
-    .put("soundPreset", s.soundPreset.wireId)
-    .put("vibrate", s.vibrate)
-    .put("glideTyping", s.glideTyping)
-    .put("showSuggestions", s.showSuggestions)
-    .put("oneHanded", s.oneHanded.wireId)
-    .put("heightPreset", s.heightPreset.wireId)
-    .put("autoCapitalize", s.autoCapitalize)
-    .put("doubleSpacePeriod", s.doubleSpacePeriod)
-    .toString()
-
-private fun loadSettings(prefs: android.content.SharedPreferences): KeyboardSettings {
-    val raw = prefs.getString(KEY_SETTINGS, null) ?: return KeyboardSettings()
-    return try {
-        val o = JSONObject(raw)
-        KeyboardSettings(
-            inputMode = InputMode.fromWireId(o.optString("inputMode", "ede")),
-            theme = KeyboardThemeId.fromWireId(o.optString("theme", "light")),
-            keyStyle = KeyVisualStyle.fromWireId(o.optString("keyStyle", "hybrid")),
-            showNumberRow = o.optBoolean("showNumberRow", false),
-            showKeyBorders = o.optBoolean("showKeyBorders", true),
-            showKeyPopup = o.optBoolean("showKeyPopup", true),
-            soundPreset = SoundPreset.fromWireId(o.optString("soundPreset", "soft")),
-            vibrate = o.optBoolean("vibrate", true),
-            glideTyping = o.optBoolean("glideTyping", true),
-            showSuggestions = o.optBoolean("showSuggestions", true),
-            oneHanded = OneHandedMode.fromWireId(o.optString("oneHanded", "off")),
-            heightPreset = KeyboardHeightPreset.fromWireId(o.optString("heightPreset", "normal")),
-            autoCapitalize = o.optBoolean("autoCapitalize", true),
-            doubleSpacePeriod = o.optBoolean("doubleSpacePeriod", true)
-        )
-    } catch (_: Exception) {
-        KeyboardSettings()
-    }
-}
-
-private fun loadSetup(prefs: android.content.SharedPreferences): SetupState {
-    val raw = prefs.getString(KEY_SETUP, null) ?: return SetupState()
-    return try {
-        val o = JSONObject(raw)
-        SetupState(
-            completed = o.optBoolean("completed", false),
-            systemEnabled = o.optBoolean("systemEnabled", false),
-            isDefaultKeyboard = o.optBoolean("isDefaultKeyboard", false)
-        )
-    } catch (_: Exception) {
-        SetupState()
-    }
-}
-
-private fun loadClipboard(prefs: android.content.SharedPreferences): List<ClipboardItem> {
-    val raw = prefs.getString(KEY_CLIPBOARD, null) ?: return defaultClipboard()
-    return try {
-        val arr = JSONArray(raw)
-        buildList {
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                add(ClipboardItem(o.getString("id"), o.getString("text"), o.optBoolean("pinned", false), o.optLong("createdAt", 0L)))
-            }
-        }
-    } catch (_: Exception) {
-        defaultClipboard()
-    }
-}
-
-private fun loadShortcuts(prefs: android.content.SharedPreferences): List<TextShortcut> {
-    val raw = prefs.getString(KEY_SHORTCUTS, null) ?: return defaultShortcuts()
-    return try {
-        val arr = JSONArray(raw)
-        buildList {
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                add(TextShortcut(o.getString("id"), o.getString("trigger"), o.getString("expansion"), o.optBoolean("enabled", true)))
-            }
-        }
-    } catch (_: Exception) {
-        defaultShortcuts()
     }
 }

@@ -1,0 +1,236 @@
+package com.yjorimhdok.radekey.ime
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import com.yjorimhdok.radekey.model.ClipboardItem
+import com.yjorimhdok.radekey.model.InputMode
+import com.yjorimhdok.radekey.model.KeyVisualStyle
+import com.yjorimhdok.radekey.model.KeyboardHeightPreset
+import com.yjorimhdok.radekey.model.KeyboardSettings
+import com.yjorimhdok.radekey.model.KeyboardThemeId
+import com.yjorimhdok.radekey.model.OneHandedMode
+import com.yjorimhdok.radekey.model.SetupState
+import com.yjorimhdok.radekey.model.SoundPreset
+import com.yjorimhdok.radekey.model.TextShortcut
+import org.json.JSONArray
+import org.json.JSONObject
+
+object ImeSystemHelper {
+    const val PREFS_NAME = "radekey_android_prefs_v1"
+    const val KEY_SETTINGS = "settings"
+    const val KEY_CLIPBOARD = "clipboard"
+    const val KEY_SETUP = "setup"
+    const val KEY_SHORTCUTS = "shortcuts"
+
+    fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun isRadeKeyEnabled(context: Context): Boolean {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            ?: return false
+        return imm.enabledInputMethodList.any { it.packageName == context.packageName }
+    }
+
+    fun isRadeKeyDefault(context: Context): Boolean {
+        val defaultIme = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.DEFAULT_INPUT_METHOD
+        ) ?: return false
+        return defaultIme.startsWith("${context.packageName}/")
+    }
+
+    fun openInputMethodSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            val fallback = Intent(Settings.ACTION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        }
+    }
+
+    fun showInputMethodPicker(context: Context) {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            ?: return
+        imm.showInputMethodPicker()
+    }
+
+    fun defaultClipboard(): List<ClipboardItem> = listOf(
+        ClipboardItem(
+            "c1",
+            "Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Êđê và tiếng Việt Telex.",
+            true,
+            System.currentTimeMillis() - 100000L
+        ),
+        ClipboardItem(
+            "c2",
+            "Klei mơak kơ ih — Chúc bạn một ngày thật vui vẻ.",
+            false,
+            System.currentTimeMillis() - 60000L
+        )
+    )
+
+    fun defaultShortcuts(): List<TextShortcut> = listOf(
+        TextShortcut("s1", "rk", "RadeKey", true),
+        TextShortcut("s2", "bmt", "Buôn Ma Thuột", true),
+        TextShortcut("s3", "kmk", "Klei mơak kơ ih", true),
+        TextShortcut("s4", "xc", "Xin chào bạn", true)
+    )
+
+    fun serializeSettings(s: KeyboardSettings): String = JSONObject()
+        .put("inputMode", s.inputMode.wireId)
+        .put("theme", s.theme.wireId)
+        .put("keyStyle", s.keyStyle.wireId)
+        .put("showNumberRow", s.showNumberRow)
+        .put("showKeyBorders", s.showKeyBorders)
+        .put("showKeyPopup", s.showKeyPopup)
+        .put("soundPreset", s.soundPreset.wireId)
+        .put("vibrate", s.vibrate)
+        .put("glideTyping", s.glideTyping)
+        .put("showSuggestions", s.showSuggestions)
+        .put("oneHanded", s.oneHanded.wireId)
+        .put("heightPreset", s.heightPreset.wireId)
+        .put("autoCapitalize", s.autoCapitalize)
+        .put("doubleSpacePeriod", s.doubleSpacePeriod)
+        .toString()
+
+    fun loadSettings(prefs: SharedPreferences): KeyboardSettings {
+        val raw = prefs.getString(KEY_SETTINGS, null) ?: return KeyboardSettings()
+        return try {
+            val o = JSONObject(raw)
+            KeyboardSettings(
+                inputMode = InputMode.fromWireId(o.optString("inputMode", "ede")),
+                theme = KeyboardThemeId.fromWireId(o.optString("theme", "light")),
+                keyStyle = KeyVisualStyle.fromWireId(o.optString("keyStyle", "hybrid")),
+                showNumberRow = o.optBoolean("showNumberRow", false),
+                showKeyBorders = o.optBoolean("showKeyBorders", true),
+                showKeyPopup = o.optBoolean("showKeyPopup", true),
+                soundPreset = SoundPreset.fromWireId(o.optString("soundPreset", "soft")),
+                vibrate = o.optBoolean("vibrate", true),
+                glideTyping = o.optBoolean("glideTyping", true),
+                showSuggestions = o.optBoolean("showSuggestions", true),
+                oneHanded = OneHandedMode.fromWireId(o.optString("oneHanded", "off")),
+                heightPreset = KeyboardHeightPreset.fromWireId(o.optString("heightPreset", "normal")),
+                autoCapitalize = o.optBoolean("autoCapitalize", true),
+                doubleSpacePeriod = o.optBoolean("doubleSpacePeriod", true)
+            )
+        } catch (_: Exception) {
+            KeyboardSettings()
+        }
+    }
+
+    fun saveSettings(prefs: SharedPreferences, settings: KeyboardSettings) {
+        prefs.edit().putString(KEY_SETTINGS, serializeSettings(settings)).apply()
+    }
+
+    fun loadSetup(prefs: SharedPreferences, context: Context): SetupState {
+        val realEnabled = isRadeKeyEnabled(context)
+        val realDefault = isRadeKeyDefault(context)
+        val raw = prefs.getString(KEY_SETUP, null)
+        val completed = if (raw != null) {
+            try {
+                JSONObject(raw).optBoolean("completed", false)
+            } catch (_: Exception) {
+                false
+            }
+        } else {
+            false
+        }
+        return SetupState(
+            completed = completed || (realEnabled && realDefault),
+            systemEnabled = realEnabled,
+            isDefaultKeyboard = realDefault
+        )
+    }
+
+    fun saveSetup(prefs: SharedPreferences, next: SetupState) {
+        prefs.edit().putString(
+            KEY_SETUP,
+            JSONObject()
+                .put("completed", next.completed)
+                .put("systemEnabled", next.systemEnabled)
+                .put("isDefaultKeyboard", next.isDefaultKeyboard)
+                .toString()
+        ).apply()
+    }
+
+    fun loadClipboard(prefs: SharedPreferences): List<ClipboardItem> {
+        val raw = prefs.getString(KEY_CLIPBOARD, null) ?: return defaultClipboard()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        ClipboardItem(
+                            o.getString("id"),
+                            o.getString("text"),
+                            o.optBoolean("pinned", false),
+                            o.optLong("createdAt", 0L)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            defaultClipboard()
+        }
+    }
+
+    fun saveClipboard(prefs: SharedPreferences, items: List<ClipboardItem>) {
+        val arr = JSONArray()
+        items.forEach {
+            arr.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("text", it.text)
+                    .put("pinned", it.pinned)
+                    .put("createdAt", it.createdAt)
+            )
+        }
+        prefs.edit().putString(KEY_CLIPBOARD, arr.toString()).apply()
+    }
+
+    fun loadShortcuts(prefs: SharedPreferences): List<TextShortcut> {
+        val raw = prefs.getString(KEY_SHORTCUTS, null) ?: return defaultShortcuts()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        TextShortcut(
+                            o.getString("id"),
+                            o.getString("trigger"),
+                            o.getString("expansion"),
+                            o.optBoolean("enabled", true)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            defaultShortcuts()
+        }
+    }
+
+    fun saveShortcuts(prefs: SharedPreferences, items: List<TextShortcut>) {
+        val arr = JSONArray()
+        items.forEach {
+            arr.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("trigger", it.trigger)
+                    .put("expansion", it.expansion)
+                    .put("enabled", it.enabled)
+            )
+        }
+        prefs.edit().putString(KEY_SHORTCUTS, arr.toString()).apply()
+    }
+}

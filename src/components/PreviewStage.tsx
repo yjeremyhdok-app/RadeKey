@@ -42,11 +42,13 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
       className="flex flex-col flex-1 min-h-0"
       style={{ backgroundColor: card, color: ink }}
     >
-      <div className="flex-1 min-h-[165px] max-h-[260px] overflow-y-auto kb-scrollbar px-5 py-4 flex flex-col">
-        <div className="flex flex-col flex-1 min-h-[140px]">
+      <div className="flex-1 min-h-0 overflow-y-auto kb-scrollbar px-5 py-4 flex flex-col">
+        <div className="flex flex-col flex-1 min-h-0">
           <textarea
             ref={textareaRef}
             value={text}
+            readOnly
+            inputMode="none"
             onChange={(e) => {
               const start = e.target.selectionStart ?? e.target.value.length;
               onTextChange(e.target.value, start);
@@ -58,8 +60,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             onClick={onOpenKeyboard}
             onKeyDown={onPhysicalKeyDown}
             placeholder={placeholder}
-            inputMode="none"
-            className="w-full flex-1 min-h-[115px] resize-none bg-transparent text-[15.5px] leading-relaxed outline-none placeholder:text-[#636572]/65"
+            className="w-full flex-1 min-h-[120px] resize-none bg-transparent text-[16px] leading-relaxed outline-none placeholder:text-[#636572]/65"
             style={{ color: ink }}
           />
           <div className="flex items-center justify-between gap-2 pt-2">

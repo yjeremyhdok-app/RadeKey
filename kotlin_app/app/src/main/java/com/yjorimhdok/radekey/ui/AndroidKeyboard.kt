@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -104,7 +103,6 @@ fun AndroidKeyboard(
     clipboardItems: List<ClipboardItem>,
     shiftState: ShiftState,
     hasSelection: Boolean,
-    translateApiBaseUrl: String,
     onShiftChange: (ShiftState) -> Unit,
     onKeyChar: (String) -> Unit,
     onBackspace: () -> Unit,
@@ -216,20 +214,6 @@ fun AndroidKeyboard(
                     }
                 }
 
-                // Quick 1-tap Translate trigger even while suggestions are visible
-                if (!showToolsStrip && settings.showSuggestions) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(if (panel == KeyboardPanel.TRANSLATE) theme.suggestionActiveBg else Color.Transparent)
-                            .clickable { panel = if (panel == KeyboardPanel.TRANSLATE) KeyboardPanel.KEYS else KeyboardPanel.TRANSLATE },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Translate, "Dịch văn bản", tint = theme.keyText, modifier = Modifier.size(16.dp))
-                    }
-                }
-
                 if (showToolsStrip || !settings.showSuggestions) {
                     Row(
                         modifier = Modifier
@@ -238,9 +222,6 @@ fun AndroidKeyboard(
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ToolIconBtn(Icons.Default.Translate, "Dịch văn bản", theme, panel == KeyboardPanel.TRANSLATE) {
-                            panel = if (panel == KeyboardPanel.TRANSLATE) KeyboardPanel.KEYS else KeyboardPanel.TRANSLATE
-                        }
                         ToolIconBtn(Icons.Default.EmojiEmotions, "Emoji", theme, panel == KeyboardPanel.EMOJI) {
                             panel = if (panel == KeyboardPanel.EMOJI) KeyboardPanel.KEYS else KeyboardPanel.EMOJI
                         }
@@ -325,17 +306,6 @@ fun AndroidKeyboard(
                 onTogglePin = onTogglePinClipboard,
                 onDelete = onDeleteClipboard,
                 onSaveCurrent = onSaveCurrentToClipboard,
-                onBack = { panel = KeyboardPanel.KEYS }
-            )
-            KeyboardPanel.TRANSLATE -> TranslatePanel(
-                theme = theme,
-                heightDp = panelHeightDp,
-                initialText = currentText,
-                apiBaseUrl = translateApiBaseUrl,
-                onInsert = {
-                    onPasteClipboard(it)
-                    panel = KeyboardPanel.KEYS
-                },
                 onBack = { panel = KeyboardPanel.KEYS }
             )
             KeyboardPanel.EDIT -> TextEditPanel(
@@ -583,7 +553,7 @@ fun AndroidKeyboard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .weight(1.35f)
+                                    .weight(1.25f)
                                     .height(keyHeight)
                                     .clip(CircleShape)
                                     .background(theme.fnKeyBg)
@@ -601,7 +571,7 @@ fun AndroidKeyboard(
 
                             Box(
                                 modifier = Modifier
-                                    .weight(0.95f)
+                                    .weight(0.85f)
                                     .height(keyHeight)
                                     .clip(RoundedCornerShape(keyRadius))
                                     .background(theme.fnKeyBg)
@@ -610,6 +580,19 @@ fun AndroidKeyboard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(if (layer == KeyboardLayer.ALPHA) "," else "<", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = theme.fnKeyText)
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(0.95f)
+                                    .height(keyHeight)
+                                    .clip(RoundedCornerShape(keyRadius))
+                                    .background(if (panel == KeyboardPanel.EMOJI) theme.suggestionActiveBg else theme.fnKeyBg)
+                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
+                                    .clickable { panel = if (panel == KeyboardPanel.EMOJI) KeyboardPanel.KEYS else KeyboardPanel.EMOJI },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.EmojiEmotions, "Emoji", tint = theme.fnKeyText, modifier = Modifier.size(18.dp))
                             }
 
                             Box(

@@ -9,7 +9,6 @@ import {
   CornerDownLeft,
   Delete,
   Globe,
-  Languages,
   Maximize2,
   Mic,
   Search,
@@ -35,7 +34,6 @@ import { matchGlideWord } from '../utils/suggestions';
 import { EmojiPanel } from './EmojiPanel';
 import { ClipboardPanel } from './ClipboardPanel';
 import { TextEditPanel } from './TextEditPanel';
-import { TranslatePanel } from './TranslatePanel';
 
 const ROW_1 = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
 const ROW_2 = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'];
@@ -608,39 +606,8 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
         )}
       </button>
 
-      {/* Quick 1-tap Translate trigger even while suggestions are visible */}
-      {!showToolsStrip && settings.showSuggestions && (
-        <button
-          type="button"
-          onClick={() => setPanel(panel === 'translate' ? 'keys' : 'translate')}
-          aria-label="Dịch văn bản"
-          title="Dịch văn bản"
-          className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors hover:opacity-80"
-          style={{
-            backgroundColor: panel === 'translate' ? theme.suggestionActiveBg : 'transparent',
-            color: theme.keyText,
-          }}
-        >
-          <Languages className="w-4 h-4" />
-        </button>
-      )}
-
       {showToolsStrip || !settings.showSuggestions ? (
         <div className="flex-1 flex items-center justify-around gap-1 overflow-x-auto kb-scrollbar">
-          <button
-            type="button"
-            onClick={() => setPanel(panel === 'translate' ? 'keys' : 'translate')}
-            title="Dịch văn bản"
-            className="h-8 px-2.5 rounded-full flex items-center gap-1.5 text-xs font-medium shrink-0 transition-colors"
-            style={{
-              backgroundColor:
-                panel === 'translate' ? theme.suggestionActiveBg : 'transparent',
-              color: theme.keyText,
-            }}
-          >
-            <Languages className="w-4 h-4" />
-            <span className="hidden sm:inline">Dịch</span>
-          </button>
 
           <button
             type="button"
@@ -932,7 +899,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
         <button
           type="button"
           onClick={() => setLayer(layer === 'alpha' ? 'symbols1' : 'alpha')}
-          className="w-[13.5%] min-w-[46px] rounded-full flex items-center justify-center text-[13px] font-semibold transition-transform active:scale-95"
+          className="w-[12.5%] min-w-[42px] rounded-full flex items-center justify-center text-[13px] font-semibold transition-transform active:scale-95"
           style={keyStyle(false, true)}
         >
           {layer === 'alpha' ? '?123' : 'ABC'}
@@ -941,7 +908,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
         <button
           type="button"
           onClick={() => onKeyChar(layer === 'alpha' ? ',' : '<')}
-          className="w-[9.5%] min-w-[34px] rounded-[8px] flex items-center justify-center text-lg font-medium transition-transform active:scale-95"
+          className="w-[8.5%] min-w-[28px] rounded-[8px] flex items-center justify-center text-lg font-medium transition-transform active:scale-95"
           style={keyStyle(false, true)}
         >
           {layer === 'alpha' ? ',' : '<'}
@@ -949,10 +916,21 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
         <button
           type="button"
+          onClick={() => setPanel(panel === 'emoji' ? 'keys' : 'emoji')}
+          aria-label="Mở bảng Emoji"
+          title="Emoji"
+          className="w-[9.5%] min-w-[32px] rounded-[8px] flex items-center justify-center transition-transform active:scale-95"
+          style={keyStyle(panel === 'emoji', true)}
+        >
+          <Smile className="w-[18px] h-[18px]" />
+        </button>
+
+        <button
+          type="button"
           onClick={onCycleInputMode}
           aria-label="Chuyển ngôn ngữ bàn phím"
           title={`Đang dùng: ${INPUT_MODE_META[settings.inputMode].label} (bấm để đổi)`}
-          className="w-[9.5%] min-w-[34px] rounded-[8px] flex items-center justify-center transition-transform active:scale-95"
+          className="w-[9.5%] min-w-[32px] rounded-[8px] flex items-center justify-center transition-transform active:scale-95"
           style={keyStyle(false, true)}
         >
           <Globe className="w-[18px] h-[18px]" />
@@ -1083,17 +1061,6 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           onTogglePin={onTogglePinClipboard}
           onDelete={onDeleteClipboard}
           onSaveCurrent={onSaveCurrentToClipboard}
-          onBack={() => setPanel('keys')}
-        />
-      ) : panel === 'translate' ? (
-        <TranslatePanel
-          theme={theme}
-          heightPx={panelHeight}
-          initialText={currentText}
-          onInsert={(txt) => {
-            onPasteClipboard(txt);
-            setPanel('keys');
-          }}
           onBack={() => setPanel('keys')}
         />
       ) : panel === 'edit' ? (

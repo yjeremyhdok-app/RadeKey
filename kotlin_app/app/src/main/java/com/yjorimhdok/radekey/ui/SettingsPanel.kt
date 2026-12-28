@@ -340,6 +340,46 @@ fun SettingsPanel(
                     checked = settings.doubleSpacePeriod
                 ) { onChange(settings.copy(doubleSpacePeriod = !settings.doubleSpacePeriod)) }
             }
+
+            // Version & developer info card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
+                    .background(OffsetPoppy.Colors.card)
+                    .padding(horizontal = OffsetPoppy.Spacing.cardPadding, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Phiên bản", fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.ink)
+                    Text("1.0.0", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.secondary)
+                }
+                HorizontalDivider(color = OffsetPoppy.Colors.canvas)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Người phát triển", fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.ink)
+                    Text(
+                        text = "Jeremy S.M Hendrawan",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = OffsetPoppy.Colors.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }

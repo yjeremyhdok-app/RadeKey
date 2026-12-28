@@ -33,7 +33,7 @@ export type KeyboardLayer = 'alpha' | 'symbols1' | 'symbols2';
 
 export type ShiftState = 'off' | 'once' | 'caps';
 
-export type KeyboardPanel = 'keys' | 'emoji' | 'clipboard' | 'edit' | 'translate';
+export type KeyboardPanel = 'keys' | 'emoji' | 'clipboard' | 'edit';
 
 export type KeyVisualStyle = 'hybrid' | 'gboard' | 'iphone';
 

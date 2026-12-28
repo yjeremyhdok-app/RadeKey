@@ -139,7 +139,7 @@ export default function App() {
   const [onboardingStartStep, setOnboardingStartStep] = useState<OnboardingStep>('splash');
   const [returningSplash, setReturningSplash] = useState<boolean>(() => loadSetup().completed);
 
-  const [activeTab, setActiveTab] = useState<AppTab>('settings');
+  const [activeTab, setActiveTab] = useState<AppTab>('test');
   const [settings, setSettings] = useState<KeyboardSettings>(loadSettings);
   const [text, setText] = useState<string>('');
   const [caret, setCaret] = useState<number>(0);
@@ -574,7 +574,7 @@ export default function App() {
           setSetup((s) => ({ ...s, completed: true }));
           setOnboardingActive(false);
           setOnboardingStartStep('splash');
-          setActiveTab('settings');
+          setActiveTab('test');
           showToast('Đã sẵn sàng dùng RadeKey');
         }}
       />
@@ -582,10 +582,10 @@ export default function App() {
   }
 
   const tabs: { id: AppTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'test', label: 'Test', icon: <Keyboard className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
     { id: 'settings', label: 'Cài đặt', icon: <Settings className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
     { id: 'themes', label: 'Giao diện', icon: <Palette className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
     { id: 'shortcuts', label: 'Gõ tắt', icon: <Zap className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-    { id: 'test', label: 'Test', icon: <Keyboard className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
   ];
 
   const pageTitle =
@@ -597,7 +597,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className={activeTab === 'test' ? 'h-dvh overflow-hidden flex flex-col' : 'min-h-screen flex flex-col'}
       style={{ backgroundColor: canvas, color: ink }}
     >
       {/* Top bar hidden on Test tab; title-only on Giao diện tab */}
@@ -647,7 +647,7 @@ export default function App() {
       <main
         className={`flex-1 w-full max-w-[920px] mx-auto ${
           activeTab === 'test'
-            ? 'px-0 sm:px-4 pt-0 sm:pt-4 pb-28'
+            ? 'flex flex-col min-h-0 px-0 sm:px-4 pt-0 sm:pt-4 pb-[84px] sm:pb-24'
             : 'px-4 pt-2 pb-28'
         }`}
       >
@@ -713,9 +713,9 @@ export default function App() {
         )}
 
         {activeTab === 'test' && (
-          <div className="max-w-[760px] mx-auto flex flex-col gap-3.5">
+          <div className="w-full max-w-[760px] mx-auto flex-1 flex flex-col min-h-0">
             <div
-              className="flex flex-col justify-between overflow-hidden sm:rounded-[28px]"
+              className="flex-1 flex flex-col min-h-0 justify-end overflow-hidden sm:rounded-[28px]"
               style={{ backgroundColor: OFFSET_POPPY.colors.card }}
             >
               <PreviewStage

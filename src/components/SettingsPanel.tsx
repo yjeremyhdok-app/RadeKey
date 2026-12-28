@@ -369,6 +369,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               onToggle={() => onChange({ doubleSpacePeriod: !settings.doubleSpacePeriod })}
             />
           </div>
+
+          <div
+            className="px-[18px] py-2 divide-y"
+            style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
+          >
+            <div className="min-h-[52px] py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[15.5px] font-medium">Phiên bản</span>
+              <span className="text-[14.5px] font-medium tabular-nums" style={{ color: secondary }}>
+                1.0.0
+              </span>
+            </div>
+            <div className="min-h-[52px] py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[15.5px] font-medium shrink-0">Người phát triển</span>
+              <span className="text-[14.5px] font-medium text-right truncate" style={{ color: secondary }}>
+                Jeremy S.M Hendrawan
+              </span>
+            </div>
+          </div>
         </>
       )}
     </div>

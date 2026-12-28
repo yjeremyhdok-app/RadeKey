@@ -81,8 +81,7 @@ enum class KeyboardPanel {
     KEYS,
     EMOJI,
     CLIPBOARD,
-    EDIT,
-    TRANSLATE
+    EDIT
 }
 
 enum class KeyVisualStyle(val wireId: String) {
