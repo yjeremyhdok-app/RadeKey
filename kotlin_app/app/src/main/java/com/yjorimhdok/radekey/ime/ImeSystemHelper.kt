@@ -87,6 +87,7 @@ object ImeSystemHelper {
 
     fun serializeSettings(s: KeyboardSettings): String = JSONObject()
         .put("inputMode", s.inputMode.wireId)
+        .put("enabledInputModes", JSONArray(s.enabledInputModes.map { it.wireId }))
         .put("theme", s.theme.wireId)
         .put("keyStyle", s.keyStyle.wireId)
         .put("showNumberRow", s.showNumberRow)
@@ -107,8 +108,19 @@ object ImeSystemHelper {
         val raw = prefs.getString(KEY_SETTINGS, null) ?: return KeyboardSettings()
         return try {
             val o = JSONObject(raw)
+            val parsedModes = o.optJSONArray("enabledInputModes")?.let { arr ->
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val id = arr.optString(i)
+                        InputMode.entries.firstOrNull { it.wireId == id }?.let { add(it) }
+                    }
+                }
+            }?.distinct() ?: listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN)
+            val safeModes = (listOf(InputMode.EDE) + parsedModes.filter { it != InputMode.EDE })
+            val parsedMode = InputMode.fromWireId(o.optString("inputMode", "ede"))
             KeyboardSettings(
-                inputMode = InputMode.fromWireId(o.optString("inputMode", "ede")),
+                inputMode = if (parsedMode in safeModes) parsedMode else InputMode.EDE,
+                enabledInputModes = safeModes,
                 theme = KeyboardThemeId.fromWireId(o.optString("theme", "light")),
                 keyStyle = KeyVisualStyle.fromWireId(o.optString("keyStyle", "hybrid")),
                 showNumberRow = o.optBoolean("showNumberRow", false),

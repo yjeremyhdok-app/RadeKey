@@ -45,6 +45,7 @@ const DEFAULT_SETUP: SetupState = {
 
 const DEFAULT_SETTINGS: KeyboardSettings = {
   inputMode: 'ede',
+  enabledInputModes: ['ede', 'vi-telex', 'vi-vni', 'en'],
   theme: 'light',
   keyStyle: 'hybrid',
   showNumberRow: false,
@@ -83,20 +84,22 @@ const DEFAULT_SHORTCUTS: TextShortcut[] = [
   { id: 's4', trigger: 'xc', expansion: 'Xin chào bạn', enabled: true },
 ];
 
-const VOICE_SAMPLES: Record<InputMode, string> = {
-  'vi-telex': 'Hôm nay trời Buôn Ma Thuột mát mẻ quá.',
-  'vi-vni': 'Mình đang thử bàn phím RadeKey trên điện thoại.',
-  ede: 'Klei mơak kơ aê, amĭ ama.',
-  en: 'Testing RadeKey keyboard right now.',
-};
-
-const INPUT_CYCLE: InputMode[] = ['ede', 'vi-telex', 'vi-vni', 'en'];
+const ALL_INPUT_MODES: InputMode[] = ['ede', 'vi-telex', 'vi-vni', 'en'];
 
 function loadSettings(): KeyboardSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const merged: KeyboardSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const rawModes = Array.isArray(merged.enabledInputModes)
+      ? merged.enabledInputModes.filter((m): m is InputMode => ALL_INPUT_MODES.includes(m))
+      : DEFAULT_SETTINGS.enabledInputModes;
+    const safeModes: InputMode[] = Array.from(new Set<InputMode>(['ede', ...rawModes]));
+    return {
+      ...merged,
+      enabledInputModes: safeModes,
+      inputMode: safeModes.includes(merged.inputMode) ? merged.inputMode : 'ede',
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -172,6 +175,22 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(shortcuts));
   }, [shortcuts]);
+
+  // Immediately save text copied via Ctrl+C / browser Copy action into clipboard history
+  useEffect(() => {
+    const handleGlobalCopy = () => {
+      const selected = window.getSelection()?.toString().trim() ?? '';
+      if (!selected) return;
+      setClipboardItems((prev) =>
+        [
+          { id: `c-${Date.now()}`, text: selected, pinned: false, createdAt: Date.now() },
+          ...prev.filter((item) => item.text !== selected),
+        ].slice(0, 40)
+      );
+    };
+    window.addEventListener('copy', handleGlobalCopy);
+    return () => window.removeEventListener('copy', handleGlobalCopy);
+  }, []);
 
   useEffect(() => {
     if (!returningSplash) return;
@@ -336,13 +355,19 @@ export default function App() {
   const handleCopyText = useCallback(async () => {
     const start = Math.min(caret, selEnd);
     const end = Math.max(caret, selEnd);
-    const target = start !== end ? text.slice(start, end) : text;
-    if (!target.trim()) return;
+    const target = (start !== end ? text.slice(start, end) : text).trim();
+    if (!target) return;
+    setClipboardItems((prev) =>
+      [
+        { id: `c-${Date.now()}`, text: target, pinned: false, createdAt: Date.now() },
+        ...prev.filter((item) => item.text !== target),
+      ].slice(0, 40)
+    );
     try {
       await navigator.clipboard.writeText(target);
-      showToast(start !== end ? 'Đã sao chép vùng chọn' : 'Đã sao chép văn bản');
+      showToast(start !== end ? 'Đã sao chép & lưu nhớ tạm' : 'Đã sao chép & lưu nhớ tạm');
     } catch {
-      showToast('Không thể truy cập bộ nhớ tạm trình duyệt');
+      showToast('Đã lưu vào bộ nhớ tạm');
     }
   }, [caret, selEnd, showToast, text]);
 
@@ -470,25 +495,25 @@ export default function App() {
 
   const handleCycleInputMode = useCallback(() => {
     playKeyFeedback('fn', settings.soundPreset, settings.vibrate);
-    const idx = INPUT_CYCLE.indexOf(settings.inputMode);
-    const next = INPUT_CYCLE[(idx + 1) % INPUT_CYCLE.length];
+    const safeModes: InputMode[] = Array.from(
+      new Set<InputMode>(['ede', ...settings.enabledInputModes])
+    );
+    const idx = Math.max(0, safeModes.indexOf(settings.inputMode));
+    const next = safeModes[(idx + 1) % safeModes.length];
     updateSettings({ inputMode: next });
     showToast(`Đã chuyển sang ${INPUT_MODE_META[next].label}`);
-  }, [settings.inputMode, settings.soundPreset, settings.vibrate, showToast, updateSettings]);
+  }, [settings.enabledInputModes, settings.inputMode, settings.soundPreset, settings.vibrate, showToast, updateSettings]);
 
   const handleSaveCurrentToClipboard = () => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    setClipboardItems((prev) => [
-      { id: `c-${Date.now()}`, text: trimmed, pinned: false, createdAt: Date.now() },
-      ...prev.filter((item) => item.text !== trimmed),
-    ]);
+    setClipboardItems((prev) =>
+      [
+        { id: `c-${Date.now()}`, text: trimmed, pinned: false, createdAt: Date.now() },
+        ...prev.filter((item) => item.text !== trimmed),
+      ].slice(0, 40)
+    );
     showToast('Đã lưu vào bộ nhớ tạm');
-  };
-
-  const handleVoiceSimulate = () => {
-    handlePasteClipboard(VOICE_SAMPLES[settings.inputMode]);
-    showToast('Đã chèn câu mẫu giọng nói');
   };
 
   const handlePhysicalKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -786,7 +811,6 @@ export default function App() {
                     })
                   }
                   onOpenSettings={() => setActiveTab('settings')}
-                  onVoiceSimulate={handleVoiceSimulate}
                   onPasteClipboard={handlePasteClipboard}
                   onTogglePinClipboard={(id) =>
                     setClipboardItems((prev) =>
@@ -797,7 +821,6 @@ export default function App() {
                     setClipboardItems((prev) => prev.filter((it) => it.id !== id))
                   }
                   onSaveCurrentToClipboard={handleSaveCurrentToClipboard}
-                  onCollapse={() => setKeyboardOpen(false)}
                 />
               )}
             </div>

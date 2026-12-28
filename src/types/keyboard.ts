@@ -39,6 +39,7 @@ export type KeyVisualStyle = 'hybrid' | 'gboard' | 'iphone';
 
 export interface KeyboardSettings {
   inputMode: InputMode;
+  enabledInputModes: InputMode[];
   theme: KeyboardThemeId;
   keyStyle: KeyVisualStyle;
   showNumberRow: boolean;

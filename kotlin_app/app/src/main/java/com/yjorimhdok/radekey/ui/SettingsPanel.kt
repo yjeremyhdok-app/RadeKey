@@ -17,18 +17,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yjorimhdok.radekey.model.INPUT_MODE_META
+import com.yjorimhdok.radekey.model.InputMode
 import com.yjorimhdok.radekey.model.KEYBOARD_THEMES
 import com.yjorimhdok.radekey.model.KeyVisualStyle
 import com.yjorimhdok.radekey.model.KeyboardSettings
@@ -44,6 +48,13 @@ private val THEME_IDS = listOf(
     KeyboardThemeId.FOREST,
     KeyboardThemeId.CLAY,
     KeyboardThemeId.AMOLED
+)
+
+private val ALL_INPUT_MODES = listOf(
+    InputMode.EDE,
+    InputMode.VI_TELEX,
+    InputMode.VI_VNI,
+    InputMode.EN
 )
 
 private val KEY_STYLE_OPTIONS = listOf(
@@ -346,6 +357,111 @@ fun SettingsPanel(
 
         // Full Settings cards
         if (showSettings) {
+            // Keyboard / Input mode picker with Êđê locked as default
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
+                    .background(OffsetPoppy.Colors.card)
+                    .padding(horizontal = OffsetPoppy.Spacing.cardPadding, vertical = 12.dp)
+            ) {
+                Text(
+                    text = "Chọn bàn phím",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OffsetPoppy.Colors.ink,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                ALL_INPUT_MODES.forEachIndexed { idx, mode ->
+                    val isDefaultMode = mode == InputMode.EDE
+                    val checked = isDefaultMode || mode in settings.enabledInputModes
+                    val dotColor = when (mode) {
+                        InputMode.EDE -> OffsetPoppy.Colors.cyan
+                        InputMode.EN -> OffsetPoppy.Colors.yellow
+                        else -> OffsetPoppy.Colors.magenta
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 54.dp)
+                            .clickable(enabled = !isDefaultMode) {
+                                val nextModes = if (checked) {
+                                    settings.enabledInputModes.filter { it != mode }
+                                } else {
+                                    (listOf(InputMode.EDE) + settings.enabledInputModes + mode).distinct()
+                                }
+                                val safeModes = (listOf(InputMode.EDE) + nextModes.filter { it != InputMode.EDE }).distinct()
+                                val nextActive = if (settings.inputMode in safeModes) settings.inputMode else InputMode.EDE
+                                onChange(settings.copy(enabledInputModes = safeModes, inputMode = nextActive))
+                            }
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (checked) dotColor else OffsetPoppy.Colors.canvas)
+                            )
+                            Column {
+                                Text(
+                                    text = INPUT_MODE_META[mode]?.label ?: mode.wireId,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = OffsetPoppy.Colors.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = when {
+                                        isDefaultMode -> "Mặc định (luôn bật)"
+                                        checked -> "Đang bật khi chuyển bàn phím"
+                                        else -> "Đã tắt"
+                                    },
+                                    fontSize = 12.5.sp,
+                                    color = OffsetPoppy.Colors.secondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .alpha(if (isDefaultMode) 0.72f else 1f)
+                                .clip(CircleShape)
+                                .background(if (checked) OffsetPoppy.Colors.ink else Color.Transparent)
+                                .border(
+                                    2.dp,
+                                    if (checked) OffsetPoppy.Colors.ink else OffsetPoppy.Colors.tickOff,
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (checked) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = OffsetPoppy.Colors.onInk,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (idx < ALL_INPUT_MODES.lastIndex) {
+                        HorizontalDivider(color = OffsetPoppy.Colors.canvas)
+                    }
+                }
+            }
+
             // Toggle list with 22dp process-ink dots
             Column(
                 modifier = Modifier

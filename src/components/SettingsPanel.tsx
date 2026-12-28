@@ -1,6 +1,8 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import {
+  INPUT_MODE_META,
+  InputMode,
   KEYBOARD_THEMES,
   KeyboardSettings,
   KeyboardThemeId,
@@ -22,6 +24,7 @@ interface SettingsPanelProps {
 }
 
 const THEME_IDS: KeyboardThemeId[] = ['light', 'dark', 'ocean', 'forest', 'clay', 'amoled'];
+const ALL_INPUT_MODES: InputMode[] = ['ede', 'vi-telex', 'vi-vni', 'en'];
 
 const KEY_STYLE_OPTIONS: { id: KeyVisualStyle; label: string; desc: string }[] = [
   { id: 'hybrid', label: 'Lai iPhone & Google', desc: 'Bo nhẹ, bóng mềm, thanh công cụ gọn' },
@@ -349,6 +352,74 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       {/* Full Settings cards */}
       {showSettings && (
         <>
+          {/* Keyboard / Input mode picker with Êđê locked as default */}
+          <div
+            className="px-[18px] py-3 flex flex-col gap-1"
+            style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
+          >
+            <h3 className="text-[17px] font-semibold pb-1">Chọn bàn phím</h3>
+            <div className="flex flex-col divide-y" style={{ borderColor: canvas }}>
+              {ALL_INPUT_MODES.map((mode) => {
+                const isDefaultMode = mode === 'ede';
+                const checked = isDefaultMode || settings.enabledInputModes.includes(mode);
+                const dotColor = mode === 'ede' ? cyan : mode === 'en' ? yellow : magenta;
+                const toggleMode = () => {
+                  if (isDefaultMode) return;
+                  const nextModes = checked
+                    ? settings.enabledInputModes.filter((m) => m !== mode)
+                    : Array.from(new Set<InputMode>(['ede', ...settings.enabledInputModes, mode]));
+                  const safeModes: InputMode[] = ['ede', ...nextModes.filter((m) => m !== 'ede')];
+                  const nextActive = safeModes.includes(settings.inputMode)
+                    ? settings.inputMode
+                    : 'ede';
+                  onChange({ enabledInputModes: safeModes, inputMode: nextActive });
+                };
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={toggleMode}
+                    disabled={isDefaultMode}
+                    className="w-full min-h-[54px] py-2.5 flex items-center justify-between gap-3 text-left disabled:cursor-default"
+                    style={{ borderColor: canvas }}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="w-[22px] h-[22px] rounded-full shrink-0"
+                        style={{ backgroundColor: checked ? dotColor : canvas }}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[16px] font-medium leading-tight truncate">
+                          {INPUT_MODE_META[mode].label}
+                        </div>
+                        <div className="text-[12.5px] leading-snug mt-0.5 truncate" style={{ color: secondary }}>
+                          {isDefaultMode
+                            ? 'Mặc định (luôn bật)'
+                            : checked
+                              ? 'Đang bật khi chuyển bàn phím'
+                              : 'Đã tắt'}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                      style={{
+                        backgroundColor: checked ? ink : 'transparent',
+                        border: checked ? `2px solid ${ink}` : `2px solid ${tickOff}`,
+                        color: OFFSET_POPPY.colors.onInk,
+                        opacity: isDefaultMode ? 0.72 : 1,
+                      }}
+                    >
+                      {checked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Toggle list with 22px process-ink dots */}
           <div
             className="px-[18px] py-2 divide-y"

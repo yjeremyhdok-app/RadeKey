@@ -29,9 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Smartphone
@@ -120,12 +118,10 @@ fun AndroidKeyboard(
     onCycleInputMode: () -> Unit,
     onToggleOneHanded: (OneHandedMode?) -> Unit,
     onOpenSettings: () -> Unit,
-    onVoiceSimulate: () -> Unit,
     onPasteClipboard: (String) -> Unit,
     onTogglePinClipboard: (String) -> Unit,
     onDeleteClipboard: (String) -> Unit,
-    onSaveCurrentToClipboard: () -> Unit,
-    onCollapse: () -> Unit
+    onSaveCurrentToClipboard: () -> Unit
 ) {
     val theme = KEYBOARD_THEMES[settings.theme]!!
     var layer by remember { mutableStateOf(KeyboardLayer.ALPHA) }
@@ -269,17 +265,6 @@ fun AndroidKeyboard(
                             }
                         }
                     }
-                }
-
-                // Mic shortcut
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable { onVoiceSimulate() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Mic, "Nhập giọng nói mô phỏng", tint = theme.keyText, modifier = Modifier.size(16.dp))
                 }
             }
             HorizontalDivider(color = theme.divider, thickness = 1.dp)
@@ -571,19 +556,6 @@ fun AndroidKeyboard(
 
                             Box(
                                 modifier = Modifier
-                                    .weight(0.85f)
-                                    .height(keyHeight)
-                                    .clip(RoundedCornerShape(keyRadius))
-                                    .background(theme.fnKeyBg)
-                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
-                                    .clickable { onKeyChar(if (layer == KeyboardLayer.ALPHA) "," else "<") },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(if (layer == KeyboardLayer.ALPHA) "," else "<", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = theme.fnKeyText)
-                            }
-
-                            Box(
-                                modifier = Modifier
                                     .weight(0.95f)
                                     .height(keyHeight)
                                     .clip(RoundedCornerShape(keyRadius))
@@ -669,6 +641,19 @@ fun AndroidKeyboard(
 
                             Box(
                                 modifier = Modifier
+                                    .weight(0.85f)
+                                    .height(keyHeight)
+                                    .clip(RoundedCornerShape(keyRadius))
+                                    .background(theme.fnKeyBg)
+                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
+                                    .clickable { onKeyChar(if (layer == KeyboardLayer.ALPHA) "," else "<") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(if (layer == KeyboardLayer.ALPHA) "," else "<", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = theme.fnKeyText)
+                            }
+
+                            Box(
+                                modifier = Modifier
                                     .weight(0.95f)
                                     .height(keyHeight)
                                     .clip(RoundedCornerShape(keyRadius))
@@ -717,44 +702,6 @@ fun AndroidKeyboard(
                     }
                 }
             }
-        }
-
-        // Authentic Android bottom gesture navigation strip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(32.dp)
-                .background(theme.boardBg)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 36.dp, height = 28.dp)
-                    .clickable { onCollapse() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.KeyboardArrowDown, "Thu gọn bàn phím", tint = theme.keyHintText, modifier = Modifier.size(16.dp))
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(width = 112.dp, height = 4.dp)
-                    .alpha(0.45f)
-                    .clip(CircleShape)
-                    .background(theme.keyText)
-            )
-
-            Text(
-                text = INPUT_MODE_META[settings.inputMode]?.shortLabel ?: "",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = theme.keyHintText,
-                modifier = Modifier
-                    .clickable { onCycleInputMode() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-            )
         }
     }
 

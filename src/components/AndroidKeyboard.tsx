@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowBigUp,
   ArrowBigUpDash,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clipboard,
@@ -10,7 +9,6 @@ import {
   Delete,
   Globe,
   Maximize2,
-  Mic,
   Search,
   Send,
   Settings,
@@ -114,12 +112,10 @@ interface AndroidKeyboardProps {
   onCycleInputMode: () => void;
   onToggleOneHanded: (side?: 'left' | 'right' | 'off') => void;
   onOpenSettings: () => void;
-  onVoiceSimulate: () => void;
   onPasteClipboard: (text: string) => void;
   onTogglePinClipboard: (id: string) => void;
   onDeleteClipboard: (id: string) => void;
   onSaveCurrentToClipboard: () => void;
-  onCollapse: () => void;
 }
 
 export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
@@ -148,12 +144,10 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
   onCycleInputMode,
   onToggleOneHanded,
   onOpenSettings,
-  onVoiceSimulate,
   onPasteClipboard,
   onTogglePinClipboard,
   onDeleteClipboard,
   onSaveCurrentToClipboard,
-  onCollapse,
 }) => {
   const theme = KEYBOARD_THEMES[settings.theme];
   const [layer, setLayer] = useState<KeyboardLayer>('alpha');
@@ -698,18 +692,6 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           ))}
         </div>
       )}
-
-      {/* Right mic / clipboard shortcut */}
-      <button
-        type="button"
-        onClick={onVoiceSimulate}
-        aria-label="Chèn câu mẫu bằng giọng nói"
-        title="Nhập giọng nói mô phỏng"
-        className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors hover:opacity-80"
-        style={{ color: theme.keyText }}
-      >
-        <Mic className="w-4 h-4" />
-      </button>
     </div>
   );
 
@@ -907,15 +889,6 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
         <button
           type="button"
-          onClick={() => onKeyChar(layer === 'alpha' ? ',' : '<')}
-          className="w-[8.5%] min-w-[28px] rounded-[8px] flex items-center justify-center text-lg font-medium transition-transform active:scale-95"
-          style={keyStyle(false, true)}
-        >
-          {layer === 'alpha' ? ',' : '<'}
-        </button>
-
-        <button
-          type="button"
           onClick={() => setPanel(panel === 'emoji' ? 'keys' : 'emoji')}
           aria-label="Mở bảng Emoji"
           title="Emoji"
@@ -972,6 +945,15 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
                 : INPUT_MODE_META[settings.inputMode].spaceLabel}
             </span>
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onKeyChar(layer === 'alpha' ? ',' : '<')}
+          className="w-[8.5%] min-w-[28px] rounded-[8px] flex items-center justify-center text-lg font-medium transition-transform active:scale-95"
+          style={keyStyle(false, true)}
+        >
+          {layer === 'alpha' ? ',' : '<'}
         </button>
 
         <button
@@ -1087,36 +1069,6 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           {settings.oneHanded === 'left' && sideRail('left')}
         </div>
       )}
-
-      {/* Authentic Android bottom gesture navigation strip */}
-      <div
-        className="flex items-center justify-between px-4 h-8 pb-safe"
-        style={{ backgroundColor: theme.boardBg, color: theme.keyHintText }}
-      >
-        <button
-          type="button"
-          onClick={onCollapse}
-          aria-label="Thu gọn bàn phím"
-          title="Thu gọn bàn phím"
-          className="w-9 h-7 flex items-center justify-center rounded-md hover:opacity-80"
-        >
-          <ChevronDown className="w-4 h-4" />
-        </button>
-
-        <div
-          className="w-28 h-[4px] rounded-full opacity-45"
-          style={{ backgroundColor: theme.keyText }}
-        />
-
-        <button
-          type="button"
-          onClick={onCycleInputMode}
-          aria-label="Chuyển kiểu gõ"
-          className="h-7 px-1.5 flex items-center justify-center text-[11px] font-medium whitespace-nowrap hover:opacity-80"
-        >
-          {INPUT_MODE_META[settings.inputMode].shortLabel}
-        </button>
-      </div>
     </div>
   );
 };

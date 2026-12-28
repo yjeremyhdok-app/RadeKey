@@ -3,6 +3,7 @@ package com.yjorimhdok.radekey
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -84,44 +85,61 @@ import com.yjorimhdok.radekey.ui.SettingsPanel
 import com.yjorimhdok.radekey.ui.ShortcutsCard
 import kotlinx.coroutines.delay
 
-private val INPUT_CYCLE = listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN)
-
-private val VOICE_SAMPLES = mapOf(
-    InputMode.VI_TELEX to "Hôm nay trời Buôn Ma Thuột mát mẻ quá.",
-    InputMode.VI_VNI to "Mình đang thử bàn phím RadeKey trên điện thoại.",
-    InputMode.EDE to "Klei mơak kơ aê, amĭ ama.",
-    InputMode.EN to "Testing RadeKey keyboard right now."
-)
-
-
 /**
  * 1:1 port of updated src/App.tsx
  */
 class MainActivity : ComponentActivity() {
+    private var openTabRequest = mutableStateOf<Pair<AppTab, Long>?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleOpenTabIntent(intent)
         setContent {
-            RadeKeyApp()
+            RadeKeyApp(openTabRequest = openTabRequest.value)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOpenTabIntent(intent)
+    }
+
+    private fun handleOpenTabIntent(intent: Intent?) {
+        when (intent?.getStringExtra("open_tab")) {
+            "settings" -> openTabRequest.value = AppTab.SETTINGS to System.currentTimeMillis()
+            "themes" -> openTabRequest.value = AppTab.THEMES to System.currentTimeMillis()
+            "shortcuts" -> openTabRequest.value = AppTab.SHORTCUTS to System.currentTimeMillis()
+            "test" -> openTabRequest.value = AppTab.TEST to System.currentTimeMillis()
         }
     }
 }
 
 @Composable
-fun RadeKeyApp() {
+fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
     val context = LocalContext.current
     val prefs = remember { ImeSystemHelper.prefs(context) }
 
     var setup by remember { mutableStateOf(ImeSystemHelper.loadSetup(prefs, context)) }
-    var onboardingActive by remember { mutableStateOf(true) }
+    var onboardingActive by remember { mutableStateOf(openTabRequest == null) }
     var onboardingStartStep by remember { mutableStateOf(OnboardingStep.SPLASH) }
-    var returningSplash by remember { mutableStateOf(setup.completed) }
+    var returningSplash by remember { mutableStateOf(setup.completed && openTabRequest == null) }
 
-    var activeTab by remember { mutableStateOf(AppTab.TEST) }
+    var activeTab by remember { mutableStateOf(openTabRequest?.first ?: AppTab.TEST) }
     var settings by remember { mutableStateOf(ImeSystemHelper.loadSettings(prefs)) }
     var textFieldValue by remember { mutableStateOf(TextFieldValue("")) }
     var shiftState by remember { mutableStateOf(ShiftState.ONCE) }
     var keyboardOpen by remember { mutableStateOf(true) }
+
+    LaunchedEffect(openTabRequest) {
+        if (openTabRequest != null) {
+            returningSplash = false
+            onboardingActive = false
+            onboardingStartStep = OnboardingStep.SPLASH
+            activeTab = openTabRequest.first
+        }
+    }
     var clipboardItems by remember { mutableStateOf(ImeSystemHelper.loadClipboard(prefs)) }
     var shortcuts by remember { mutableStateOf(ImeSystemHelper.loadShortcuts(prefs)) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -320,11 +338,15 @@ fun RadeKeyApp() {
         val cur = textFieldValue
         val start = minOf(cur.selection.start, cur.selection.end)
         val end = maxOf(cur.selection.start, cur.selection.end)
-        val target = if (start != end) cur.text.substring(start, end) else cur.text
-        if (target.isBlank()) return
+        val target = (if (start != end) cur.text.substring(start, end) else cur.text).trim()
+        if (target.isEmpty()) return
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("RadeKey", target))
-        toast = if (start != end) "Đã sao chép vùng chọn" else "Đã sao chép văn bản"
+        saveClipboard(
+            (listOf(ClipboardItem("c-${System.currentTimeMillis()}", target, false, System.currentTimeMillis())) +
+                clipboardItems.filter { it.text != target }).take(40)
+        )
+        toast = "Đã sao chép & lưu nhớ tạm"
     }
 
     fun handleCutText() {
@@ -563,7 +585,9 @@ fun RadeKeyApp() {
                             },
                             onCycleInputMode = {
                                 SoundEffects.playKeyFeedback(context, SoundEffects.KeyFeedbackKind.FN, settings.soundPreset, settings.vibrate)
-                                val next = INPUT_CYCLE[(INPUT_CYCLE.indexOf(settings.inputMode) + 1) % INPUT_CYCLE.size]
+                                val safeModes = (listOf(InputMode.EDE) + settings.enabledInputModes.filter { it != InputMode.EDE }).distinct()
+                                val curIdx = safeModes.indexOf(settings.inputMode).coerceAtLeast(0)
+                                val next = safeModes[(curIdx + 1) % safeModes.size]
                                 saveSettings(settings.copy(inputMode = next))
                                 toast = "Đã chuyển sang ${INPUT_MODE_META[next]?.label}"
                             },
@@ -572,10 +596,6 @@ fun RadeKeyApp() {
                                 saveSettings(settings.copy(oneHanded = next))
                             },
                             onOpenSettings = { activeTab = AppTab.SETTINGS },
-                            onVoiceSimulate = {
-                                handlePasteClipboard(VOICE_SAMPLES[settings.inputMode] ?: "")
-                                toast = "Đã chèn câu mẫu giọng nói"
-                            },
                             onPasteClipboard = { handlePasteClipboard(it) },
                             onTogglePinClipboard = { id ->
                                 saveClipboard(clipboardItems.map { if (it.id == id) it.copy(pinned = !it.pinned) else it })
@@ -587,13 +607,12 @@ fun RadeKeyApp() {
                                 val trimmed = textFieldValue.text.trim()
                                 if (trimmed.isNotEmpty()) {
                                     saveClipboard(
-                                        listOf(ClipboardItem("c-${System.currentTimeMillis()}", trimmed, false, System.currentTimeMillis())) +
-                                            clipboardItems.filter { it.text != trimmed }
+                                        (listOf(ClipboardItem("c-${System.currentTimeMillis()}", trimmed, false, System.currentTimeMillis())) +
+                                            clipboardItems.filter { it.text != trimmed }).take(40)
                                     )
                                     toast = "Đã lưu vào bộ nhớ tạm"
                                 }
-                            },
-                            onCollapse = { keyboardOpen = false }
+                            }
                         )
                     }
                 }

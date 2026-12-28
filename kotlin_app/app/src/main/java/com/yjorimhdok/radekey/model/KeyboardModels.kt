@@ -124,6 +124,7 @@ data class SetupState(
 
 data class KeyboardSettings(
     val inputMode: InputMode = InputMode.EDE,
+    val enabledInputModes: List<InputMode> = listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN),
     val theme: KeyboardThemeId = KeyboardThemeId.LIGHT,
     val keyStyle: KeyVisualStyle = KeyVisualStyle.HYBRID,
     val showNumberRow: Boolean = false,

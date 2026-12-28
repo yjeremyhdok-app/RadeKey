@@ -1,5 +1,7 @@
 package com.yjorimhdok.radekey.ime
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.view.KeyEvent
@@ -65,6 +67,11 @@ class RadeKeyImeService : InputMethodService(),
     private var textBeforeCursor by mutableStateOf("")
     private var hasSelection by mutableStateOf(false)
     private var lastSpaceMs = 0L
+    private var clipboardManager: ClipboardManager? = null
+
+    private val clipChangedListener = ClipboardManager.OnPrimaryClipChangedListener {
+        syncSystemClipboard()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -72,6 +79,9 @@ class RadeKeyImeService : InputMethodService(),
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         reloadFromPrefs()
+        clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboardManager?.addPrimaryClipChangedListener(clipChangedListener)
+        syncSystemClipboard()
     }
 
     override fun onCreateInputView(): View {
@@ -110,17 +120,20 @@ class RadeKeyImeService : InputMethodService(),
                         },
                         onCopyText = {
                             currentInputConnection?.performContextMenuAction(android.R.id.copy)
+                            syncSystemClipboard()
                         },
                         onCutText = {
                             currentInputConnection?.performContextMenuAction(android.R.id.cut)
+                            syncSystemClipboard()
                         },
                         onPasteSystem = {
                             currentInputConnection?.performContextMenuAction(android.R.id.paste)
                         },
                         onSuggestionPick = { pickSuggestion(it) },
                         onCycleInputMode = {
-                            val all = listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN)
-                            val next = settings.copy(inputMode = all[(all.indexOf(settings.inputMode) + 1) % all.size])
+                            val enabled = (listOf(InputMode.EDE) + settings.enabledInputModes.filter { it != InputMode.EDE }).distinct()
+                            val curIdx = enabled.indexOf(settings.inputMode).coerceAtLeast(0)
+                            val next = settings.copy(inputMode = enabled[(curIdx + 1) % enabled.size])
                             settings = next
                             ImeSystemHelper.saveSettings(ImeSystemHelper.prefs(this@RadeKeyImeService), next)
                         },
@@ -133,11 +146,15 @@ class RadeKeyImeService : InputMethodService(),
                         },
                         onOpenSettings = {
                             val intent = Intent(this@RadeKeyImeService, MainActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                putExtra("open_tab", "settings")
+                                addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                )
                             }
                             startActivity(intent)
                         },
-                        onVoiceSimulate = { },
                         onPasteClipboard = { snippet ->
                             currentInputConnection?.commitText(snippet, 1)
                             syncTextState()
@@ -161,8 +178,7 @@ class RadeKeyImeService : InputMethodService(),
                                 clipboardItems = next
                                 ImeSystemHelper.saveClipboard(ImeSystemHelper.prefs(this@RadeKeyImeService), next)
                             }
-                        },
-                        onCollapse = { requestHideSelf(0) }
+                        }
                     )
                 }
             }
@@ -176,6 +192,7 @@ class RadeKeyImeService : InputMethodService(),
             lifecycleRegistry.currentState = Lifecycle.State.RESUMED
         }
         reloadFromPrefs()
+        syncSystemClipboard()
         syncTextState()
         if (settings.autoCapitalize && textBeforeCursor.isEmpty()) {
             shiftState = ShiftState.ONCE
@@ -188,6 +205,7 @@ class RadeKeyImeService : InputMethodService(),
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
             lifecycleRegistry.currentState = Lifecycle.State.RESUMED
         }
+        syncSystemClipboard()
     }
 
     override fun onWindowHidden() {
@@ -211,6 +229,7 @@ class RadeKeyImeService : InputMethodService(),
     }
 
     override fun onDestroy() {
+        clipboardManager?.removePrimaryClipChangedListener(clipChangedListener)
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         store.clear()
         super.onDestroy()
@@ -228,6 +247,31 @@ class RadeKeyImeService : InputMethodService(),
         settings = ImeSystemHelper.loadSettings(prefs)
         clipboardItems = ImeSystemHelper.loadClipboard(prefs)
         shortcuts = ImeSystemHelper.loadShortcuts(prefs)
+    }
+
+    private fun syncSystemClipboard() {
+        try {
+            val clipText = clipboardManager?.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(this)
+                ?.toString()
+                ?.trim()
+                .orEmpty()
+            if (clipText.isEmpty()) return
+            if (clipboardItems.firstOrNull()?.text == clipText) return
+            val newItem = ClipboardItem(
+                id = "c-${System.currentTimeMillis()}",
+                text = clipText,
+                pinned = false,
+                createdAt = System.currentTimeMillis()
+            )
+            val updated = (listOf(newItem) + clipboardItems.filter { it.text != clipText }).take(40)
+            clipboardItems = updated
+            ImeSystemHelper.saveClipboard(ImeSystemHelper.prefs(this), updated)
+        } catch (_: Exception) {
+            // Clipboard access may be restricted by OS when backgrounded
+        }
     }
 
     private fun syncTextState() {
