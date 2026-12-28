@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.yjorimhdok.radekey.engine.SoundEffects
 import com.yjorimhdok.radekey.engine.Suggestions
 import com.yjorimhdok.radekey.engine.TypingEngine
+import com.yjorimhdok.radekey.i18n.getAppStrings
 import com.yjorimhdok.radekey.ime.ImeSystemHelper
 import com.yjorimhdok.radekey.model.AppTab
 import com.yjorimhdok.radekey.model.ClipboardItem
@@ -76,9 +77,9 @@ import com.yjorimhdok.radekey.model.SoundPreset
 import com.yjorimhdok.radekey.model.TextShortcut
 import com.yjorimhdok.radekey.theme.OffsetPoppy
 import com.yjorimhdok.radekey.ui.AndroidKeyboard
-import com.yjorimhdok.radekey.ui.CmyTriDots
 import com.yjorimhdok.radekey.ui.OnboardingFlow
 import com.yjorimhdok.radekey.ui.OnboardingStep
+import com.yjorimhdok.radekey.ui.PremiumSplashScreen
 import com.yjorimhdok.radekey.ui.PreviewStage
 import com.yjorimhdok.radekey.ui.RadeKeyLogo
 import com.yjorimhdok.radekey.ui.SettingsPanel
@@ -128,6 +129,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
 
     var activeTab by remember { mutableStateOf(openTabRequest?.first ?: AppTab.TEST) }
     var settings by remember { mutableStateOf(ImeSystemHelper.loadSettings(prefs)) }
+    val s = getAppStrings(settings.appLanguage)
     var textFieldValue by remember { mutableStateOf(TextFieldValue("")) }
     var shiftState by remember { mutableStateOf(ShiftState.ONCE) }
     var keyboardOpen by remember { mutableStateOf(true) }
@@ -346,7 +348,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
             (listOf(ClipboardItem("c-${System.currentTimeMillis()}", target, false, System.currentTimeMillis())) +
                 clipboardItems.filter { it.text != target }).take(40)
         )
-        toast = "Đã sao chép & lưu nhớ tạm"
+        toast = s.toastCopiedClip
     }
 
     fun handleCutText() {
@@ -393,24 +395,9 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
 
     // Returning user splash screen
     if (returningSplash) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(OffsetPoppy.Colors.canvas)
-                .clickable {
-                    returningSplash = false
-                    onboardingActive = false
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                RadeKeyLogo(size = 92.dp)
-                Text("RadeKey", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = OffsetPoppy.Colors.ink)
-                CmyTriDots(dotSize = 12.dp)
-            }
+        PremiumSplashScreen(subtitle = s.splashSubtitle) {
+            returningSplash = false
+            onboardingActive = false
         }
         return
     }
@@ -419,6 +406,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
     if (onboardingActive && (!setup.completed || onboardingStartStep != OnboardingStep.SPLASH)) {
         OnboardingFlow(
             initialStep = onboardingStartStep,
+            appLanguage = settings.appLanguage,
             systemEnabled = setup.systemEnabled,
             isDefaultKeyboard = setup.isDefaultKeyboard,
             onEnableSystem = { saveSetup(setup.copy(systemEnabled = it)) },
@@ -436,7 +424,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                 onboardingActive = false
                 onboardingStartStep = OnboardingStep.SPLASH
                 activeTab = AppTab.TEST
-                toast = if (realDefault) "Thiết lập thành công!" else "Đã sẵn sàng dùng RadeKey"
+                toast = if (realDefault) s.toastSetupSuccess else s.toastReady
             }
         )
         return
@@ -452,9 +440,9 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
             // Top bar hidden on Test tab; title-only on Giao diện tab
             if (activeTab != AppTab.TEST) {
                 val pageTitle = when (activeTab) {
-                    AppTab.SETTINGS -> "Cài đặt"
-                    AppTab.THEMES -> "Giao diện"
-                    AppTab.SHORTCUTS -> "Gõ tắt"
+                    AppTab.SETTINGS -> s.tabSettings
+                    AppTab.THEMES -> s.tabThemes
+                    AppTab.SHORTCUTS -> s.tabShortcuts
                     AppTab.TEST -> ""
                 }
                 if (activeTab == AppTab.THEMES) {
@@ -528,6 +516,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                 ) {
                     PreviewStage(
                         inputMode = settings.inputMode,
+                        appLanguage = settings.appLanguage,
                         textFieldValue = textFieldValue,
                         keyboardOpen = keyboardOpen,
                         onValueChange = { textFieldValue = it },
@@ -589,7 +578,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                                 val curIdx = safeModes.indexOf(settings.inputMode).coerceAtLeast(0)
                                 val next = safeModes[(curIdx + 1) % safeModes.size]
                                 saveSettings(settings.copy(inputMode = next))
-                                toast = "Đã chuyển sang ${INPUT_MODE_META[next]?.label}"
+                                toast = s.toastSwitchedMode(INPUT_MODE_META[next]?.label ?: "")
                             },
                             onToggleOneHanded = { side ->
                                 val next = side ?: if (settings.oneHanded == OneHandedMode.OFF) OneHandedMode.RIGHT else OneHandedMode.OFF
@@ -610,7 +599,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                                         (listOf(ClipboardItem("c-${System.currentTimeMillis()}", trimmed, false, System.currentTimeMillis())) +
                                             clipboardItems.filter { it.text != trimmed }).take(40)
                                     )
-                                    toast = "Đã lưu vào bộ nhớ tạm"
+                                    toast = s.toastSavedClip
                                 }
                             }
                         )
@@ -638,7 +627,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                                 onChange = { saveSettings(it) },
                                 onReset = {
                                     saveSettings(KeyboardSettings())
-                                    toast = "Đã khôi phục mặc định"
+                                    toast = s.toastResetDone
                                 },
                                 onReplayOnboarding = {
                                     onboardingStartStep = OnboardingStep.WELCOME
@@ -651,7 +640,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                                     if (ImeSystemHelper.isRadeKeyEnabled(context)) {
                                         ImeSystemHelper.showInputMethodPicker(context)
                                     } else {
-                                        toast = "Hãy bật RadeKey trong Cài đặt bàn phím trước"
+                                        toast = s.setupBaseNeedFirst
                                         ImeSystemHelper.openInputMethodSettings(context)
                                     }
                                 }
@@ -670,7 +659,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                                 onChange = { saveSettings(it) },
                                 onReset = {
                                     saveSettings(KeyboardSettings())
-                                    toast = "Đã khôi phục mặc định"
+                                    toast = s.toastResetDone
                                 },
                                 onGoToTest = {
                                     activeTab = AppTab.TEST
@@ -687,9 +676,10 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                         ) {
                             ShortcutsCard(
                                 shortcuts = shortcuts,
+                                appLanguage = settings.appLanguage,
                                 onAdd = { trigger, expansion ->
                                     saveShortcuts(listOf(TextShortcut("s-${System.currentTimeMillis()}", trigger, expansion, true)) + shortcuts)
-                                    toast = "Đã thêm phím tắt \"$trigger\""
+                                    toast = s.toastAddedShortcut(trigger)
                                 },
                                 onToggle = { id ->
                                     saveShortcuts(shortcuts.map { if (it.id == id) it.copy(enabled = !it.enabled) else it })
@@ -724,10 +714,10 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val tabs = listOf(
-                    Triple(AppTab.TEST, "Test", Icons.Default.Keyboard),
-                    Triple(AppTab.SETTINGS, "Cài đặt", Icons.Default.Settings),
-                    Triple(AppTab.THEMES, "Giao diện", Icons.Default.Palette),
-                    Triple(AppTab.SHORTCUTS, "Gõ tắt", Icons.Default.Bolt)
+                    Triple(AppTab.TEST, s.tabTest, Icons.Default.Keyboard),
+                    Triple(AppTab.SETTINGS, s.tabSettings, Icons.Default.Settings),
+                    Triple(AppTab.THEMES, s.tabThemes, Icons.Default.Palette),
+                    Triple(AppTab.SHORTCUTS, s.tabShortcuts, Icons.Default.Bolt)
                 )
                 tabs.forEach { (id, label, icon) ->
                     val active = activeTab == id

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import com.yjorimhdok.radekey.engine.TypingEngine
+import com.yjorimhdok.radekey.i18n.getAppStrings
 import com.yjorimhdok.radekey.model.ClipboardItem
 import com.yjorimhdok.radekey.model.INPUT_MODE_META
 import com.yjorimhdok.radekey.model.InputMode
@@ -124,6 +125,7 @@ fun AndroidKeyboard(
     onSaveCurrentToClipboard: () -> Unit
 ) {
     val theme = KEYBOARD_THEMES[settings.theme]!!
+    val s = getAppStrings(settings.appLanguage)
     var layer by remember { mutableStateOf(KeyboardLayer.ALPHA) }
     var panel by remember { mutableStateOf(KeyboardPanel.KEYS) }
     var showToolsStrip by remember { mutableStateOf(false) }
@@ -153,7 +155,12 @@ fun AndroidKeyboard(
         } else ch
 
     fun getAlternates(baseKey: String): List<String> {
-        val raw = TypingEngine.LONG_PRESS_MAP[baseKey.lowercase()] ?: return emptyList()
+        val sourceMap = if (settings.inputMode == InputMode.EDE) {
+            TypingEngine.LONG_PRESS_MAP_EDE
+        } else {
+            TypingEngine.LONG_PRESS_MAP
+        }
+        val raw = sourceMap[baseKey.lowercase()] ?: return emptyList()
         return if (layer == KeyboardLayer.ALPHA && isUpper) {
             raw.map { ch -> ch.uppercase() }
         } else raw
@@ -277,7 +284,10 @@ fun AndroidKeyboard(
                 heightDp = panelHeightDp,
                 onSelect = { onKeyChar(it) },
                 onBackspace = onBackspace,
-                onBack = { panel = KeyboardPanel.KEYS }
+                onBack = { panel = KeyboardPanel.KEYS },
+                searchPlaceholder = s.emojiSearchPh,
+                recentTitle = s.emojiRecent,
+                noResultsText = s.emojiNoResults
             )
             KeyboardPanel.CLIPBOARD -> ClipboardPanel(
                 theme = theme,

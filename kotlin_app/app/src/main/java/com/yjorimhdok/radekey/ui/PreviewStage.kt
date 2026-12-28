@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yjorimhdok.radekey.i18n.getAppStrings
+import com.yjorimhdok.radekey.model.AppLanguage
 import com.yjorimhdok.radekey.model.InputMode
 import com.yjorimhdok.radekey.theme.OffsetPoppy
 
@@ -45,6 +47,7 @@ import com.yjorimhdok.radekey.theme.OffsetPoppy
 @Composable
 fun PreviewStage(
     inputMode: InputMode,
+    appLanguage: AppLanguage = AppLanguage.VI,
     textFieldValue: TextFieldValue,
     keyboardOpen: Boolean,
     onValueChange: (TextFieldValue) -> Unit,
@@ -52,6 +55,7 @@ fun PreviewStage(
     onLoadSample: (kind: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = getAppStrings(appLanguage)
     val keyboardController = LocalSoftwareKeyboardController.current
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -60,10 +64,10 @@ fun PreviewStage(
     }
 
     val placeholder = when (inputMode) {
-        InputMode.EDE -> "Thử gõ Êđê: bb→ƀ, cc→č, dd→đ, oo→ô, ee→ê, ii→ĭ, ox→ŏ, ôx→ô̆, âx→â̆, uu→ŭ, aa→â, ow→ơ..."
-        InputMode.VI_VNI -> "Thử gõ VNI (vd: Tie6ng1 Vie6t5 tre6n Android)..."
-        InputMode.EN -> "Start typing or swipe across RadeKey..."
-        InputMode.VI_TELEX -> "Thử gõ Telex (vd: Xin chao, ddaay laf banf phims RadeKey)..."
+        InputMode.EDE -> s.placeholderEde
+        InputMode.VI_VNI -> s.placeholderVni
+        InputMode.EN -> s.placeholderEn
+        InputMode.VI_TELEX -> s.placeholderTelex
     }
 
     Column(
@@ -123,9 +127,9 @@ fun PreviewStage(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Chèn nhanh:", fontSize = 12.sp, color = OffsetPoppy.Colors.secondary)
+                    Text(s.quickInsert, fontSize = 12.sp, color = OffsetPoppy.Colors.secondary)
                     Text(
-                        text = "Mẫu tiếng Việt",
+                        text = s.sampleVi,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = OffsetPoppy.Colors.ink,
@@ -136,7 +140,7 @@ fun PreviewStage(
                     )
                     Text("·", fontSize = 12.sp, color = OffsetPoppy.Colors.secondary)
                     Text(
-                        text = "Mẫu tiếng Êđê",
+                        text = s.sampleEde,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = OffsetPoppy.Colors.ink,
@@ -165,7 +169,7 @@ fun PreviewStage(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(Icons.Default.Keyboard, null, tint = OffsetPoppy.Colors.onInk, modifier = Modifier.size(14.dp))
-                    Text("Mở phím", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.onInk)
+                    Text(s.openKeyboard, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.onInk)
                 }
             }
         }

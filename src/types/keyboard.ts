@@ -37,7 +37,10 @@ export type KeyboardPanel = 'keys' | 'emoji' | 'clipboard' | 'edit';
 
 export type KeyVisualStyle = 'hybrid' | 'gboard' | 'iphone';
 
+export type AppLanguage = 'vi' | 'ede';
+
 export interface KeyboardSettings {
+  appLanguage: AppLanguage;
   inputMode: InputMode;
   enabledInputModes: InputMode[];
   theme: KeyboardThemeId;

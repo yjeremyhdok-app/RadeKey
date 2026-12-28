@@ -467,7 +467,7 @@ function applyEde(word: string, key: string): string {
     if (lastLower === 'ñ') return prefix + pick('n', 'N') + key;
   }
 
-  // Double-tap vowels: aa->â/Â, ee->ê/Ê, oo->ô/Ô, ii->ĭ/Ĭ, uu->ŭ/Ŭ
+  // Double-tap vowels: aa->â/Â, ee->ê/Ê, oo->ô/Ô, uu->ŭ/Ŭ (NOTE: ii stays ii!)
   if (lower === 'a') {
     if (lastLower === 'a') return prefix + pick('â', 'Â');
     if (lastLower === 'â') return prefix + pick('a', 'A') + key;
@@ -479,10 +479,6 @@ function applyEde(word: string, key: string): string {
   if (lower === 'o') {
     if (lastLower === 'o') return prefix + pick('ô', 'Ô');
     if (lastLower === 'ô') return prefix + pick('o', 'O') + key;
-  }
-  if (lower === 'i') {
-    if (lastLower === 'i') return prefix + pick('i\u0306', 'I\u0306');
-    if (lastLower === 'i\u0306') return prefix + pick('i', 'I') + key;
   }
   if (lower === 'u') {
     if (lastLower === 'u') return prefix + pick('u\u0306', 'U\u0306');
@@ -498,8 +494,12 @@ function applyEde(word: string, key: string): string {
     if (lastLower === 'u') return prefix + pick('ư', 'Ư');
   }
 
-  // + X breve combinations: ox->ŏ/Ŏ, ôx->ô̆/Ô̆, âx->â̆/Â̆ (+ êx/ơx/ưx)
+  // + X breve combinations: ix->ĭ, ax->ă, ox->ŏ, ôx->ô̆, âx->â̆, ex->ĕ, êx->ê̆, ơx->ơ̆, ux->ŭ, ưx->ư̆, yx->y̆
   if (lower === 'x') {
+    if (lastLower === 'i') return prefix + pick('i\u0306', 'I\u0306');
+    if (lastLower === 'i\u0306') return prefix + pick('i', 'I') + key;
+    if (lastLower === 'a') return prefix + pick('ă', 'Ă');
+    if (lastLower === 'ă') return prefix + pick('a', 'A') + key;
     if (lastLower === 'o') return prefix + pick('o\u0306', 'O\u0306');
     if (lastLower === 'o\u0306') return prefix + pick('o', 'O') + key;
     if (lastLower === 'ô') return prefix + pick('ô\u0306', 'Ô\u0306');
@@ -510,10 +510,14 @@ function applyEde(word: string, key: string): string {
     if (lastLower === 'ê\u0306') return prefix + pick('ê', 'Ê') + key;
     if (lastLower === 'ơ') return prefix + pick('ơ\u0306', 'Ơ\u0306');
     if (lastLower === 'ơ\u0306') return prefix + pick('ơ', 'Ơ') + key;
+    if (lastLower === 'u') return prefix + pick('u\u0306', 'U\u0306');
+    if (lastLower === 'u\u0306') return prefix + pick('u', 'U') + key;
     if (lastLower === 'ư') return prefix + pick('ư\u0306', 'Ư\u0306');
     if (lastLower === 'ư\u0306') return prefix + pick('ư', 'Ư') + key;
     if (lastLower === 'e') return prefix + pick('e\u0306', 'E\u0306');
     if (lastLower === 'e\u0306') return prefix + pick('e', 'E') + key;
+    if (lastLower === 'y') return prefix + pick('y\u0306', 'Y\u0306');
+    if (lastLower === 'y\u0306') return prefix + pick('y', 'Y') + key;
   }
 
   return word + key;
@@ -574,13 +578,37 @@ export function replaceActiveWord(
   return { text: nextBefore + after, caret: nextBefore.length };
 }
 
+export const LONG_PRESS_MAP_EDE: Record<string, string[]> = {
+  a: ['ă', 'â', 'â\u0306', 'ǎ', 'â\u030c', 'ā', 'ä'],
+  e: ['e\u0306', 'ê', 'ê\u0306', 'ě', 'ê\u030c', 'ē', 'ë'],
+  i: ['i\u0306', 'î', 'î\u0306', 'ǐ', 'ī', 'ï'],
+  o: ['o\u0306', 'ô', 'ô\u0306', 'ơ', 'ơ\u0306', 'ǒ', 'ô\u030c', 'ō'],
+  u: ['u\u0306', 'ư', 'ư\u0306', 'û', 'û\u0306', 'ǔ', 'ư\u030c', 'ū'],
+  y: ['y\u0306', 'ŷ', 'ŷ\u0306', 'ȳ', 'ÿ'],
+  b: ['ƀ'],
+  c: ['č'],
+  d: ['đ'],
+  n: ['ñ'],
+  q: ['1'],
+  w: ['2'],
+  r: ['4'],
+  t: ['5'],
+  p: ['0'],
+  '1': ['¹', '½', '⅓', '¼'],
+  '2': ['²', '⅔'],
+  '3': ['³', '¾'],
+  '0': ['°', 'ø', '∅'],
+  '.': [',', '!', '?', '…', ':', ';', '—'],
+  ',': ['.', '?', '!', ';', ':'],
+};
+
 export const LONG_PRESS_MAP: Record<string, string[]> = {
   a: ['â', 'â\u0306', 'ă', 'á', 'à', 'ả', 'ã', 'ạ'],
   e: ['ê', 'ê\u0306', 'e\u0306', 'é', 'è', 'ẻ', 'ẽ', 'ẹ'],
   i: ['i\u0306', 'í', 'ì', 'ỉ', 'ĩ', 'ị'],
   o: ['ô', 'ô\u0306', 'o\u0306', 'ơ', 'ơ\u0306', 'ó', 'ò', 'ỏ', 'õ', 'ọ'],
   u: ['u\u0306', 'ư', 'ư\u0306', 'ú', 'ù', 'ủ', 'ũ', 'ụ'],
-  y: ['ý', 'ỳ', 'ỷ', 'ỹ', 'ỵ'],
+  y: ['y\u0306', 'ý', 'ỳ', 'ỷ', 'ỹ', 'ỵ'],
   b: ['ƀ'],
   c: ['č'],
   d: ['đ'],
@@ -618,4 +646,5 @@ export const EDE_QUICK_CHARS = [
   'ư',
   'u\u0306',
   'ư\u0306',
+  'y\u0306',
 ];

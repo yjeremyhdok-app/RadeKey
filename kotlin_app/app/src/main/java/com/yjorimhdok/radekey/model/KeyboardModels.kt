@@ -95,6 +95,16 @@ enum class KeyVisualStyle(val wireId: String) {
     }
 }
 
+enum class AppLanguage(val wireId: String) {
+    VI("vi"),
+    EDE("ede");
+
+    companion object {
+        fun fromWireId(id: String): AppLanguage =
+            entries.firstOrNull { it.wireId == id } ?: VI
+    }
+}
+
 enum class AppTab {
     SETTINGS,
     THEMES,
@@ -123,6 +133,7 @@ data class SetupState(
 )
 
 data class KeyboardSettings(
+    val appLanguage: AppLanguage = AppLanguage.VI,
     val inputMode: InputMode = InputMode.EDE,
     val enabledInputModes: List<InputMode> = listOf(InputMode.EDE, InputMode.VI_TELEX, InputMode.VI_VNI, InputMode.EN),
     val theme: KeyboardThemeId = KeyboardThemeId.LIGHT,
@@ -356,7 +367,8 @@ val EDE_RULES_LIST: List<EdeRuleDetail> = listOf(
     EdeRuleDetail("E + E", "ee", "ê", "Ê", "U+00EA / U+00CA", "êđê · Êmă"),
     EdeRuleDetail("O + O", "oo", "ô", "Ô", "U+00F4 / U+00D4", "pô · Ôn"),
     EdeRuleDetail("A + A", "aa", "â", "Â", "U+00E2 / U+00C2", "kâo · Âo"),
-    EdeRuleDetail("I + I", "ii", "i\u0306", "I\u0306", "U+0069 + U+0306", "i\u0306 · bi\u0306"),
+    EdeRuleDetail("A + X", "ax", "ă", "Ă", "U+0103 / U+0102", "băng · Ă"),
+    EdeRuleDetail("I + X", "ix", "i\u0306", "I\u0306", "U+0069 + U+0306", "i\u0306 · bi\u0306"),
     EdeRuleDetail("U + U", "uu", "u\u0306", "U\u0306", "U+0075 + U+0306", "u\u0306 · tu\u0306"),
     EdeRuleDetail("O + X", "ox", "o\u0306", "O\u0306", "U+006F + U+0306", "o\u0306 · ro\u0306ng"),
     EdeRuleDetail("Ô + X", "oox", "ô\u0306", "Ô\u0306", "U+00F4 + U+0306", "ô\u0306 · Ô\u0306"),

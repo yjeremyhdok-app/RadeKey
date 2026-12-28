@@ -23,6 +23,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { OnboardingFlow, OnboardingStep } from './components/OnboardingFlow';
 import { RadeKeyLogo } from './components/RadeKeyLogo';
 import { ShortcutsCard } from './components/ShortcutsCard';
+import { getAppStrings } from './i18n/appStrings';
 
 type AppTab = 'settings' | 'themes' | 'shortcuts' | 'test';
 
@@ -44,6 +45,7 @@ const DEFAULT_SETUP: SetupState = {
 };
 
 const DEFAULT_SETTINGS: KeyboardSettings = {
+  appLanguage: 'vi',
   inputMode: 'ede',
   enabledInputModes: ['ede', 'vi-telex', 'vi-vni', 'en'],
   theme: 'light',
@@ -97,6 +99,7 @@ function loadSettings(): KeyboardSettings {
     const safeModes: InputMode[] = Array.from(new Set<InputMode>(['ede', ...rawModes]));
     return {
       ...merged,
+      appLanguage: merged.appLanguage === 'ede' ? 'ede' : 'vi',
       enabledInputModes: safeModes,
       inputMode: safeModes.includes(merged.inputMode) ? merged.inputMode : 'ede',
     };
@@ -158,7 +161,8 @@ export default function App() {
   const lastSpaceRef = useRef<number>(0);
   const toastTimerRef = useRef<number | null>(null);
 
-  const { canvas, ink, cyan, magenta, yellow } = OFFSET_POPPY.colors;
+  const { canvas, card, ink, secondary, cyan, magenta, yellow } = OFFSET_POPPY.colors;
+  const s = getAppStrings(settings.appLanguage);
 
   useEffect(() => {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
@@ -365,11 +369,11 @@ export default function App() {
     );
     try {
       await navigator.clipboard.writeText(target);
-      showToast(start !== end ? 'Đã sao chép & lưu nhớ tạm' : 'Đã sao chép & lưu nhớ tạm');
+      showToast(s.toastCopiedClip);
     } catch {
-      showToast('Đã lưu vào bộ nhớ tạm');
+      showToast(s.toastSavedClip);
     }
-  }, [caret, selEnd, showToast, text]);
+  }, [caret, s.toastCopiedClip, s.toastSavedClip, selEnd, showToast, text]);
 
   const handleCutText = useCallback(async () => {
     const start = Math.min(caret, selEnd);
@@ -501,8 +505,8 @@ export default function App() {
     const idx = Math.max(0, safeModes.indexOf(settings.inputMode));
     const next = safeModes[(idx + 1) % safeModes.length];
     updateSettings({ inputMode: next });
-    showToast(`Đã chuyển sang ${INPUT_MODE_META[next].label}`);
-  }, [settings.enabledInputModes, settings.inputMode, settings.soundPreset, settings.vibrate, showToast, updateSettings]);
+    showToast(s.toastSwitchedMode(INPUT_MODE_META[next].label));
+  }, [s, settings.enabledInputModes, settings.inputMode, settings.soundPreset, settings.vibrate, showToast, updateSettings]);
 
   const handleSaveCurrentToClipboard = () => {
     const trimmed = text.trim();
@@ -513,7 +517,7 @@ export default function App() {
         ...prev.filter((item) => item.text !== trimmed),
       ].slice(0, 40)
     );
-    showToast('Đã lưu vào bộ nhớ tạm');
+    showToast(s.toastSavedClip);
   };
 
   const handlePhysicalKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -555,7 +559,7 @@ export default function App() {
     return getSuggestions(word, prevWord, settings.inputMode);
   }, [caret, settings.inputMode, text]);
 
-  // Returning user splash screen
+  // Returning user splash screen (matches OnboardingFlow premium minimalist splash)
   if (returningSplash) {
     return (
       <div
@@ -571,16 +575,45 @@ export default function App() {
             setOnboardingActive(false);
           }
         }}
-        className="min-h-screen w-full flex flex-col items-center justify-center select-none cursor-pointer px-6"
+        className="min-h-screen w-full flex flex-col items-center justify-center select-none cursor-pointer px-6 relative overflow-hidden"
         style={{ backgroundColor: canvas, color: ink }}
       >
-        <div className="flex flex-col items-center gap-4 animate-[fadeIn_280ms_ease-out]">
-          <RadeKeyLogo size={92} />
-          <h1 className="op-display text-[30px] leading-none">RadeKey</h1>
-          <div className="flex items-center -space-x-1.5" style={{ mixBlendMode: 'multiply' }}>
-            <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cyan }} />
-            <span className="w-3 h-3 rounded-full" style={{ backgroundColor: magenta }} />
-            <span className="w-3 h-3 rounded-full" style={{ backgroundColor: yellow }} />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.72) 0%, rgba(237,239,243,0) 62%)',
+          }}
+        />
+        <div className="relative flex flex-col items-center gap-6 animate-[fadeIn_380ms_ease-out]">
+          <div
+            className="p-2.5 rounded-[34px]"
+            style={{
+              backgroundColor: card,
+              boxShadow: '0 22px 48px -18px rgba(20, 20, 26, 0.22), 0 4px 14px -4px rgba(20, 20, 26, 0.08)',
+            }}
+          >
+            <RadeKeyLogo size={108} className="rounded-[26px]" />
+          </div>
+
+          <div className="text-center space-y-1.5">
+            <h1 className="op-display text-[34px] leading-none tracking-[-0.03em]">RadeKey</h1>
+            <p className="text-[14px] font-medium tracking-[0.01em]" style={{ color: secondary }}>
+              {s.splashSubtitle}
+            </p>
+          </div>
+
+          <div className="flex items-center -space-x-1.5 pt-1" style={{ mixBlendMode: 'multiply' }}>
+            <span className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ backgroundColor: cyan }} />
+            <span
+              className="w-2.5 h-2.5 rounded-full animate-pulse"
+              style={{ backgroundColor: magenta, animationDelay: '180ms' }}
+            />
+            <span
+              className="w-2.5 h-2.5 rounded-full animate-pulse"
+              style={{ backgroundColor: yellow, animationDelay: '360ms' }}
+            />
           </div>
         </div>
       </div>
@@ -592,34 +625,35 @@ export default function App() {
     return (
       <OnboardingFlow
         initialStep={onboardingStartStep}
+        appLanguage={settings.appLanguage}
         systemEnabled={setup.systemEnabled}
         isDefaultKeyboard={setup.isDefaultKeyboard}
-        onEnableSystem={(enabled) => setSetup((s) => ({ ...s, systemEnabled: enabled }))}
-        onSetDefault={(isDefault) => setSetup((s) => ({ ...s, isDefaultKeyboard: isDefault }))}
+        onEnableSystem={(enabled) => setSetup((prev) => ({ ...prev, systemEnabled: enabled }))}
+        onSetDefault={(isDefault) => setSetup((prev) => ({ ...prev, isDefaultKeyboard: isDefault }))}
         onComplete={() => {
-          setSetup((s) => ({ ...s, completed: true }));
+          setSetup((prev) => ({ ...prev, completed: true }));
           setOnboardingActive(false);
           setOnboardingStartStep('splash');
           setActiveTab('test');
-          showToast(setup.isDefaultKeyboard ? 'Thiết lập thành công!' : 'Đã sẵn sàng dùng RadeKey');
+          showToast(setup.isDefaultKeyboard ? s.toastSetupSuccess : s.toastReady);
         }}
       />
     );
   }
 
   const tabs: { id: AppTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'test', label: 'Test', icon: <Keyboard className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-    { id: 'settings', label: 'Cài đặt', icon: <Settings className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-    { id: 'themes', label: 'Giao diện', icon: <Palette className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
-    { id: 'shortcuts', label: 'Gõ tắt', icon: <Zap className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
+    { id: 'test', label: s.tabTest, icon: <Keyboard className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
+    { id: 'settings', label: s.tabSettings, icon: <Settings className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
+    { id: 'themes', label: s.tabThemes, icon: <Palette className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
+    { id: 'shortcuts', label: s.tabShortcuts, icon: <Zap className="w-[19px] h-[19px]" strokeWidth={2.1} /> },
   ];
 
   const pageTitle =
     activeTab === 'settings'
-      ? 'Cài đặt'
+      ? s.tabSettings
       : activeTab === 'themes'
-        ? 'Giao diện'
-        : 'Gõ tắt';
+        ? s.tabThemes
+        : s.tabShortcuts;
 
   return (
     <div
@@ -699,7 +733,7 @@ export default function App() {
               onChange={updateSettings}
               onReset={() => {
                 setSettings(DEFAULT_SETTINGS);
-                showToast('Đã khôi phục mặc định');
+                showToast(s.toastResetDone);
               }}
             />
           </div>
@@ -713,7 +747,7 @@ export default function App() {
               onChange={updateSettings}
               onReset={() => {
                 setSettings(DEFAULT_SETTINGS);
-                showToast('Đã khôi phục mặc định');
+                showToast(s.toastResetDone);
               }}
               onGoToTest={() => {
                 setActiveTab('test');
@@ -727,20 +761,21 @@ export default function App() {
           <div className="flex flex-col gap-3.5 max-w-[760px] mx-auto">
             <ShortcutsCard
               shortcuts={shortcuts}
+              appLanguage={settings.appLanguage}
               onAdd={(trigger, expansion) => {
                 setShortcuts((prev) => [
                   { id: `s-${Date.now()}`, trigger, expansion, enabled: true },
                   ...prev,
                 ]);
-                showToast(`Đã thêm phím tắt "${trigger}"`);
+                showToast(s.toastAddedShortcut(trigger));
               }}
               onToggle={(id) =>
                 setShortcuts((prev) =>
-                  prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
+                  prev.map((item) => (item.id === id ? { ...item, enabled: !item.enabled } : item))
                 )
               }
               onDelete={(id) =>
-                setShortcuts((prev) => prev.filter((s) => s.id !== id))
+                setShortcuts((prev) => prev.filter((item) => item.id !== id))
               }
             />
           </div>
@@ -754,6 +789,7 @@ export default function App() {
             >
               <PreviewStage
                 inputMode={settings.inputMode}
+                appLanguage={settings.appLanguage}
                 text={text}
                 keyboardOpen={keyboardOpen}
                 textareaRef={textareaRef}

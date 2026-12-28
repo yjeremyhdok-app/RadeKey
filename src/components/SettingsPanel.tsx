@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import {
+  AppLanguage,
   INPUT_MODE_META,
   InputMode,
   KEYBOARD_THEMES,
@@ -9,6 +10,7 @@ import {
   KeyVisualStyle,
 } from '../types/keyboard';
 import { OFFSET_POPPY } from '../theme/offsetPoppy';
+import { getAppStrings } from '../i18n/appStrings';
 
 interface SettingsPanelProps {
   settings: KeyboardSettings;
@@ -25,12 +27,7 @@ interface SettingsPanelProps {
 
 const THEME_IDS: KeyboardThemeId[] = ['light', 'dark', 'ocean', 'forest', 'clay', 'amoled'];
 const ALL_INPUT_MODES: InputMode[] = ['ede', 'vi-telex', 'vi-vni', 'en'];
-
-const KEY_STYLE_OPTIONS: { id: KeyVisualStyle; label: string; desc: string }[] = [
-  { id: 'hybrid', label: 'Lai iPhone & Google', desc: 'Bo nhẹ, bóng mềm, thanh công cụ gọn' },
-  { id: 'gboard', label: 'Google', desc: 'Phẳng, bo tròn kiểu Material You' },
-  { id: 'iphone', label: 'iPhone', desc: 'Nổi khối cổ điển, viền mảnh rõ' },
-];
+const APP_LANGUAGES: AppLanguage[] = ['vi', 'ede'];
 
 const { canvas, card, ink, secondary, tickOff, cyan, magenta, yellow } = OFFSET_POPPY.colors;
 
@@ -153,7 +150,6 @@ const MiniKeyboardPreview: React.FC<{
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   settings,
   onChange,
-  onReset,
   section = 'all',
   systemEnabled,
   isDefaultKeyboard,
@@ -162,8 +158,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onSetDefaultKeyboard,
   onGoToTest,
 }) => {
+  const s = getAppStrings(settings.appLanguage);
   const showSettings = section === 'all' || section === 'settings';
   const showThemes = section === 'all' || section === 'themes';
+
+  const keyStyleOptions: { id: KeyVisualStyle; label: string; desc: string }[] = [
+    { id: 'hybrid', label: s.keyStyleHybrid, desc: s.keyStyleHybridDesc },
+    { id: 'gboard', label: s.keyStyleGboard, desc: s.keyStyleGboardDesc },
+    { id: 'iphone', label: s.keyStyleIphone, desc: s.keyStyleIphoneDesc },
+  ];
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -186,10 +189,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               />
               <div className="min-w-0">
                 <div className="text-[16px] font-medium leading-tight truncate">
-                  Đặt thành bàn phím hệ thống
+                  {s.setupSystemTitle}
                 </div>
                 <div className="text-[12.5px] leading-snug mt-0.5 truncate" style={{ color: secondary }}>
-                  {systemEnabled ? 'Đã kích hoạt trong hệ thống' : 'Chưa kích hoạt'}
+                  {systemEnabled ? s.setupSystemOn : s.setupSystemOff}
                 </div>
               </div>
             </div>
@@ -209,14 +212,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               />
               <div className="min-w-0">
                 <div className="text-[16px] font-medium leading-tight truncate">
-                  Đặt thành bàn phím cơ sở
+                  {s.setupBaseTitle}
                 </div>
                 <div className="text-[12.5px] leading-snug mt-0.5 truncate" style={{ color: secondary }}>
                   {isDefaultKeyboard
-                    ? 'Đang dùng làm bàn phím mặc định'
+                    ? s.setupBaseOn
                     : systemEnabled
-                      ? 'Chạm để chọn làm mặc định'
-                      : 'Cần bật bàn phím hệ thống trước'}
+                      ? s.setupBaseReady
+                      : s.setupBaseNeedFirst}
                 </div>
               </div>
             </div>
@@ -233,7 +236,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
           >
             <div className="flex items-baseline justify-between">
-              <h3 className="text-[17px] font-semibold">Xem trước bàn phím</h3>
+              <h3 className="text-[17px] font-semibold">{s.themePreviewTitle}</h3>
               <span className="text-[12px] font-medium" style={{ color: secondary }}>
                 {KEYBOARD_THEMES[settings.theme].name}
               </span>
@@ -249,7 +252,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             className="p-[18px] flex flex-col gap-3.5"
             style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
           >
-            <h3 className="text-[17px] font-semibold">Màu bàn phím</h3>
+            <h3 className="text-[17px] font-semibold">{s.themeColorTitle}</h3>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-[9px]">
               {THEME_IDS.map((id) => {
                 const t = KEYBOARD_THEMES[id];
@@ -300,9 +303,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             className="p-[18px] flex flex-col gap-3"
             style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
           >
-            <h3 className="text-[17px] font-semibold">Kiểu dáng phím</h3>
+            <h3 className="text-[17px] font-semibold">{s.keyStyleTitle}</h3>
             <div className="flex flex-col divide-y" style={{ borderColor: canvas }}>
-              {KEY_STYLE_OPTIONS.map((opt, idx) => {
+              {keyStyleOptions.map((opt, idx) => {
                 const active = settings.keyStyle === opt.id;
                 const dot = idx === 0 ? cyan : idx === 1 ? magenta : yellow;
                 return (
@@ -329,7 +332,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       className="text-[13px] font-semibold shrink-0"
                       style={{ color: active ? ink : secondary }}
                     >
-                      {active ? 'Đang dùng' : 'Chọn'}
+                      {active ? s.displayLangUsing : s.displayLangPick}
                     </span>
                   </button>
                 );
@@ -343,7 +346,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               className="w-full h-[56px] rounded-full text-[16px] font-semibold transition-transform active:scale-[0.985]"
               style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
             >
-              Áp dụng & gõ thử
+              {s.applyAndTest}
             </button>
           )}
         </>
@@ -352,12 +355,52 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       {/* Full Settings cards */}
       {showSettings && (
         <>
+          {/* Display language selector (Tiếng Việt / Klei Êđê) */}
+          <div
+            className="px-[18px] py-3 flex flex-col gap-1"
+            style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
+          >
+            <h3 className="text-[17px] font-semibold pb-1">{s.displayLangTitle}</h3>
+            <div className="flex flex-col divide-y" style={{ borderColor: canvas }}>
+              {APP_LANGUAGES.map((lang) => {
+                const active = settings.appLanguage === lang;
+                const dotColor = lang === 'ede' ? cyan : magenta;
+                return (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => onChange({ appLanguage: lang })}
+                    className="w-full min-h-[52px] py-2.5 flex items-center justify-between gap-3 text-left"
+                    style={{ borderColor: canvas }}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="w-[22px] h-[22px] rounded-full shrink-0"
+                        style={{ backgroundColor: active ? dotColor : canvas }}
+                      />
+                      <span className="text-[16px] font-medium truncate">
+                        {lang === 'ede' ? s.displayLangEde : s.displayLangVi}
+                      </span>
+                    </div>
+                    <span
+                      className="text-[13px] font-semibold shrink-0"
+                      style={{ color: active ? ink : secondary }}
+                    >
+                      {active ? s.displayLangUsing : s.displayLangPick}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Keyboard / Input mode picker with Êđê locked as default */}
           <div
             className="px-[18px] py-3 flex flex-col gap-1"
             style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
           >
-            <h3 className="text-[17px] font-semibold pb-1">Chọn bàn phím</h3>
+            <h3 className="text-[17px] font-semibold pb-1">{s.chooseKeyboardTitle}</h3>
             <div className="flex flex-col divide-y" style={{ borderColor: canvas }}>
               {ALL_INPUT_MODES.map((mode) => {
                 const isDefaultMode = mode === 'ede';
@@ -395,10 +438,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         </div>
                         <div className="text-[12.5px] leading-snug mt-0.5 truncate" style={{ color: secondary }}>
                           {isDefaultMode
-                            ? 'Mặc định (luôn bật)'
+                            ? s.modeDefaultLocked
                             : checked
-                              ? 'Đang bật khi chuyển bàn phím'
-                              : 'Đã tắt'}
+                              ? s.modeEnabledDesc
+                              : s.modeDisabledDesc}
                         </div>
                       </div>
                     </div>
@@ -427,57 +470,57 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           >
             <SettingRow
               dotColor={cyan}
-              label="Hàng phím số"
-              description="Luôn hiển thị hàng 1–0 phía trên Q–P"
+              label={s.settingNumberRow}
+              description={s.settingNumberRowDesc}
               checked={settings.showNumberRow}
               onToggle={() => onChange({ showNumberRow: !settings.showNumberRow })}
             />
             <SettingRow
               dotColor={yellow}
-              label="Thanh ký tự Êđê"
-              description="Hiện hàng phím ƀ, č, đ, ñ, ă... phía trên"
+              label={s.settingEdeBar}
+              description={s.settingEdeBarDesc}
               checked={settings.showEdeQuickBar}
               onToggle={() => onChange({ showEdeQuickBar: !settings.showEdeQuickBar })}
             />
             <SettingRow
               dotColor={magenta}
-              label="Viền phím"
-              description="Phân tách rõ ranh giới từng phím"
+              label={s.settingKeyBorders}
+              description={s.settingKeyBordersDesc}
               checked={settings.showKeyBorders}
               onToggle={() => onChange({ showKeyBorders: !settings.showKeyBorders })}
             />
             <SettingRow
               dotColor={yellow}
-              label="Phóng to khi chạm"
-              description="Hiện bóng ký tự nổi phía trên phím"
+              label={s.settingKeyPopup}
+              description={s.settingKeyPopupDesc}
               checked={settings.showKeyPopup}
               onToggle={() => onChange({ showKeyPopup: !settings.showKeyPopup })}
             />
             <SettingRow
               dotColor={magenta}
-              label="Vuốt để gõ"
-              description="Lướt qua các chữ cái để điền từ"
+              label={s.settingGlide}
+              description={s.settingGlideDesc}
               checked={settings.glideTyping}
               onToggle={() => onChange({ glideTyping: !settings.glideTyping })}
             />
             <SettingRow
               dotColor={cyan}
-              label="Thanh gợi ý từ"
-              description="Dự đoán từ ngay phía trên bàn phím"
+              label={s.settingSuggestions}
+              description={s.settingSuggestionsDesc}
               checked={settings.showSuggestions}
               onToggle={() => onChange({ showSuggestions: !settings.showSuggestions })}
             />
             <SettingRow
               dotColor={ink}
-              label="Rung phản hồi"
-              description="Rung nhẹ khi chạm phím trên Android"
+              label={s.settingVibrate}
+              description={s.settingVibrateDesc}
               checked={settings.vibrate}
               onToggle={() => onChange({ vibrate: !settings.vibrate })}
             />
             <SettingRow
               dotColor={yellow}
-              label="Hai dấu cách thành dấu chấm"
-              description="Chạm đúp phím cách để kết thúc câu"
+              label={s.settingDoubleSpace}
+              description={s.settingDoubleSpaceDesc}
               checked={settings.doubleSpacePeriod}
               onToggle={() => onChange({ doubleSpacePeriod: !settings.doubleSpacePeriod })}
             />
@@ -488,13 +531,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
           >
             <div className="min-h-[52px] py-2.5 flex items-center justify-between gap-3">
-              <span className="text-[15.5px] font-medium">Phiên bản</span>
+              <span className="text-[15.5px] font-medium">{s.versionLabel}</span>
               <span className="text-[14.5px] font-medium tabular-nums" style={{ color: secondary }}>
                 1.0.0
               </span>
             </div>
             <div className="min-h-[52px] py-2.5 flex items-center justify-between gap-3">
-              <span className="text-[15.5px] font-medium shrink-0">Người phát triển</span>
+              <span className="text-[15.5px] font-medium shrink-0">{s.developerLabel}</span>
               <span className="text-[14.5px] font-medium text-right truncate" style={{ color: secondary }}>
                 Jeremy S.M Hendrawan
               </span>

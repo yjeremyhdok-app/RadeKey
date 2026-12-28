@@ -399,7 +399,7 @@ object TypingEngine {
                 if (lastLower == "n") return prefix + pick("ñ", "Ñ")
                 if (lastLower == "ñ") return prefix + pick("n", "N") + key
             }
-            // Double-tap vowels: aa->â/Â, ee->ê/Ê, oo->ô/Ô, ii->ĭ/Ĭ, uu->ŭ/Ŭ
+            // Double-tap vowels: aa->â/Â, ee->ê/Ê, oo->ô/Ô, uu->ŭ/Ŭ (NOTE: ii stays ii!)
             "a" -> {
                 if (lastLower == "a") return prefix + pick("â", "Â")
                 if (lastLower == "â") return prefix + pick("a", "A") + key
@@ -411,10 +411,6 @@ object TypingEngine {
             "o" -> {
                 if (lastLower == "o") return prefix + pick("ô", "Ô")
                 if (lastLower == "ô") return prefix + pick("o", "O") + key
-            }
-            "i" -> {
-                if (lastLower == "i") return prefix + pick("i\u0306", "I\u0306")
-                if (lastLower == "i\u0306") return prefix + pick("i", "I") + key
             }
             "u" -> {
                 if (lastLower == "u") return prefix + pick("u\u0306", "U\u0306")
@@ -428,9 +424,13 @@ object TypingEngine {
                 if (lastLower == "e") return prefix + pick("e\u0306", "E\u0306")
                 if (lastLower == "u") return prefix + pick("ư", "Ư")
             }
-            // + X breve combinations: ox->ŏ/Ŏ, ôx->ô̆/Ô̆, âx->â̆/Â̆ (+ êx/ơx/ưx/ex)
+            // + X breve combinations: ix->ĭ, ax->ă, ox->ŏ, ôx->ô̆, âx->â̆, ex->ĕ, êx->ê̆, ơx->ơ̆, ux->ŭ, ưx->ư̆, yx->y̆
             "x" -> {
                 when (lastLower) {
+                    "i" -> return prefix + pick("i\u0306", "I\u0306")
+                    "i\u0306" -> return prefix + pick("i", "I") + key
+                    "a" -> return prefix + pick("ă", "Ă")
+                    "ă" -> return prefix + pick("a", "A") + key
                     "o" -> return prefix + pick("o\u0306", "O\u0306")
                     "o\u0306" -> return prefix + pick("o", "O") + key
                     "ô" -> return prefix + pick("ô\u0306", "Ô\u0306")
@@ -441,10 +441,14 @@ object TypingEngine {
                     "ê\u0306" -> return prefix + pick("ê", "Ê") + key
                     "ơ" -> return prefix + pick("ơ\u0306", "Ơ\u0306")
                     "ơ\u0306" -> return prefix + pick("ơ", "Ơ") + key
+                    "u" -> return prefix + pick("u\u0306", "U\u0306")
+                    "u\u0306" -> return prefix + pick("u", "U") + key
                     "ư" -> return prefix + pick("ư\u0306", "Ư\u0306")
                     "ư\u0306" -> return prefix + pick("ư", "Ư") + key
                     "e" -> return prefix + pick("e\u0306", "E\u0306")
                     "e\u0306" -> return prefix + pick("e", "E") + key
+                    "y" -> return prefix + pick("y\u0306", "Y\u0306")
+                    "y\u0306" -> return prefix + pick("y", "Y") + key
                 }
             }
         }
@@ -503,13 +507,37 @@ object TypingEngine {
         return EditResult(nextBefore + after, nextBefore.length)
     }
 
+    val LONG_PRESS_MAP_EDE: Map<String, List<String>> = mapOf(
+        "a" to listOf("ă", "â", "â\u0306", "ǎ", "â\u030c", "ā", "ä"),
+        "e" to listOf("e\u0306", "ê", "ê\u0306", "ě", "ê\u030c", "ē", "ë"),
+        "i" to listOf("i\u0306", "î", "î\u0306", "ǐ", "ī", "ï"),
+        "o" to listOf("o\u0306", "ô", "ô\u0306", "ơ", "ơ\u0306", "ǒ", "ô\u030c", "ō"),
+        "u" to listOf("u\u0306", "ư", "ư\u0306", "û", "û\u0306", "ǔ", "ư\u030c", "ū"),
+        "y" to listOf("y\u0306", "ŷ", "ŷ\u0306", "ȳ", "ÿ"),
+        "b" to listOf("ƀ"),
+        "c" to listOf("č"),
+        "d" to listOf("đ"),
+        "n" to listOf("ñ"),
+        "q" to listOf("1"),
+        "w" to listOf("2"),
+        "r" to listOf("4"),
+        "t" to listOf("5"),
+        "p" to listOf("0"),
+        "1" to listOf("¹", "½", "⅓", "¼"),
+        "2" to listOf("²", "⅔"),
+        "3" to listOf("³", "¾"),
+        "0" to listOf("°", "ø", "∅"),
+        "." to listOf(",", "!", "?", "…", ":", ";", "—"),
+        "," to listOf(".", "?", "!", ";", ":")
+    )
+
     val LONG_PRESS_MAP: Map<String, List<String>> = mapOf(
         "a" to listOf("â", "â\u0306", "ă", "á", "à", "ả", "ã", "ạ"),
         "e" to listOf("ê", "ê\u0306", "e\u0306", "é", "è", "ẻ", "ẽ", "ẹ"),
         "i" to listOf("i\u0306", "í", "ì", "ỉ", "ĩ", "ị"),
         "o" to listOf("ô", "ô\u0306", "o\u0306", "ơ", "ơ\u0306", "ó", "ò", "ỏ", "õ", "ọ"),
         "u" to listOf("u\u0306", "ư", "ư\u0306", "ú", "ù", "ủ", "ũ", "ụ"),
-        "y" to listOf("ý", "ỳ", "ỷ", "ỹ", "ỵ"),
+        "y" to listOf("y\u0306", "ý", "ỳ", "ỷ", "ỹ", "ỵ"),
         "b" to listOf("ƀ"),
         "c" to listOf("č"),
         "d" to listOf("đ"),
@@ -529,6 +557,6 @@ object TypingEngine {
 
     val EDE_QUICK_CHARS: List<String> = listOf(
         "ƀ", "č", "đ", "ñ", "ă", "â", "â\u0306", "ê", "e\u0306", "ê\u0306",
-        "i\u0306", "ô", "o\u0306", "ô\u0306", "ơ", "ơ\u0306", "ư", "u\u0306", "ư\u0306"
+        "i\u0306", "ô", "o\u0306", "ô\u0306", "ơ", "ơ\u0306", "ư", "u\u0306", "ư\u0306", "y\u0306"
     )
 }

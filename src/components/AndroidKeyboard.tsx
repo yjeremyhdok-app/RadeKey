@@ -27,11 +27,12 @@ import {
   PreviewAppMode,
   ShiftState,
 } from '../types/keyboard';
-import { EDE_QUICK_CHARS, LONG_PRESS_MAP } from '../utils/typingEngine';
+import { EDE_QUICK_CHARS, LONG_PRESS_MAP, LONG_PRESS_MAP_EDE } from '../utils/typingEngine';
 import { matchGlideWord } from '../utils/suggestions';
 import { EmojiPanel } from './EmojiPanel';
 import { ClipboardPanel } from './ClipboardPanel';
 import { TextEditPanel } from './TextEditPanel';
+import { getAppStrings } from '../i18n/appStrings';
 
 const ROW_1 = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
 const ROW_2 = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'];
@@ -150,6 +151,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
   onSaveCurrentToClipboard,
 }) => {
   const theme = KEYBOARD_THEMES[settings.theme];
+  const s = getAppStrings(settings.appLanguage);
   const [layer, setLayer] = useState<KeyboardLayer>('alpha');
   const [panel, setPanel] = useState<KeyboardPanel>('keys');
   const [showToolsStrip, setShowToolsStrip] = useState<boolean>(false);
@@ -228,11 +230,12 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
   const getAlternates = (baseKey: string): string[] => {
     const lower = baseKey.toLowerCase();
-    const raw = LONG_PRESS_MAP[lower];
+    const sourceMap = settings.inputMode === 'ede' ? LONG_PRESS_MAP_EDE : LONG_PRESS_MAP;
+    const raw = sourceMap[lower];
     if (!raw) return [];
     const list =
       layer === 'alpha' && isUpper
-        ? raw.map((ch) => (/[a-zà-ỹăâđêôơưƀčñ]/i.test(ch) ? ch.toUpperCase() : ch))
+        ? raw.map((ch) => ch.toUpperCase())
         : raw;
     return list;
   };
@@ -1029,6 +1032,13 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
           onSelect={(emoji) => onKeyChar(emoji)}
           onBackspace={onBackspace}
           onBack={() => setPanel('keys')}
+          labels={{
+            searchPlaceholder: s.emojiSearchPh,
+            recentTitle: s.emojiRecent,
+            noResults: s.emojiNoResults,
+            backLabel: s.back,
+            deleteLabel: 'Xóa ký tự',
+          }}
         />
       ) : panel === 'clipboard' ? (
         <ClipboardPanel

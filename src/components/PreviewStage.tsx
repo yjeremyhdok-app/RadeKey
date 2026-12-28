@@ -1,10 +1,12 @@
 import React from 'react';
 import { Keyboard } from 'lucide-react';
-import { InputMode } from '../types/keyboard';
+import { AppLanguage, InputMode } from '../types/keyboard';
 import { OFFSET_POPPY } from '../theme/offsetPoppy';
+import { getAppStrings } from '../i18n/appStrings';
 
 interface PreviewStageProps {
   inputMode: InputMode;
+  appLanguage?: AppLanguage;
   text: string;
   keyboardOpen: boolean;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -17,6 +19,7 @@ interface PreviewStageProps {
 
 export const PreviewStage: React.FC<PreviewStageProps> = ({
   inputMode,
+  appLanguage = 'vi',
   text,
   keyboardOpen,
   textareaRef,
@@ -26,16 +29,17 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   onOpenKeyboard,
   onLoadSample,
 }) => {
+  const s = getAppStrings(appLanguage);
   const { card, ink, secondary } = OFFSET_POPPY.colors;
 
   const placeholder =
     inputMode === 'ede'
-      ? 'Thử gõ Êđê: bb→ƀ, cc→č, dd→đ, oo→ô, ee→ê, ii→ĭ, ox→ŏ, ôx→ô̆, âx→â̆, uu→ŭ, aa→â, ow→ơ...'
+      ? s.placeholderEde
       : inputMode === 'vi-vni'
-        ? 'Thử gõ VNI (vd: Tie6ng1 Vie6t5 tre6n Android)...'
+        ? s.placeholderVni
         : inputMode === 'en'
-          ? 'Start typing or swipe across RadeKey...'
-          : 'Thử gõ Telex (vd: Xin chao, ddaay laf banf phims RadeKey)...';
+          ? s.placeholderEn
+          : s.placeholderTelex;
 
   return (
     <div
@@ -66,14 +70,14 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
           <div className="flex items-center justify-between gap-2 pt-2">
             {!text ? (
               <div className="flex items-center gap-3 text-[12px]" style={{ color: secondary }}>
-                <span>Chèn nhanh:</span>
+                <span>{s.quickInsert}</span>
                 <button
                   type="button"
                   onClick={() => onLoadSample('vi')}
                   className="font-semibold hover:opacity-70 transition-opacity"
                   style={{ color: ink }}
                 >
-                  Mẫu tiếng Việt
+                  {s.sampleVi}
                 </button>
                 <span aria-hidden="true">·</span>
                 <button
@@ -82,7 +86,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
                   className="font-semibold hover:opacity-70 transition-opacity"
                   style={{ color: ink }}
                 >
-                  Mẫu tiếng Êđê
+                  {s.sampleEde}
                 </button>
               </div>
             ) : (
@@ -97,7 +101,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
                 style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
               >
                 <Keyboard className="w-3.5 h-3.5" />
-                Mở phím
+                {s.openKeyboard}
               </button>
             )}
           </div>

@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yjorimhdok.radekey.i18n.getAppStrings
+import com.yjorimhdok.radekey.model.AppLanguage
 import com.yjorimhdok.radekey.model.TextShortcut
 import com.yjorimhdok.radekey.theme.OffsetPoppy
 
@@ -48,11 +50,13 @@ import com.yjorimhdok.radekey.theme.OffsetPoppy
 @Composable
 fun ShortcutsCard(
     shortcuts: List<TextShortcut>,
+    appLanguage: AppLanguage = AppLanguage.VI,
     onAdd: (trigger: String, expansion: String) -> Unit,
     onToggle: (id: String) -> Unit,
     onDelete: (id: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = getAppStrings(appLanguage)
     var trigger by remember { mutableStateOf("") }
     var expansion by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -61,11 +65,11 @@ fun ShortcutsCard(
         val cleanTrigger = trigger.trim().lowercase().replace(Regex("\\s+"), "")
         val cleanExpansion = expansion.trim()
         if (cleanTrigger.isEmpty() || cleanExpansion.isEmpty()) {
-            error = "Nhập cả phím tắt lẫn nội dung mở rộng."
+            error = s.shortcutErrEmpty
             return
         }
         if (shortcuts.any { it.trigger.lowercase() == cleanTrigger }) {
-            error = "Phím tắt \"$cleanTrigger\" đã tồn tại."
+            error = s.shortcutErrExists(cleanTrigger)
             return
         }
         error = null
@@ -83,7 +87,7 @@ fun ShortcutsCard(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "Từ điển gõ tắt",
+            text = s.shortcutsTitle,
             fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
             color = OffsetPoppy.Colors.ink
@@ -93,13 +97,13 @@ fun ShortcutsCard(
             PillInputField(
                 value = trigger,
                 onValueChange = { trigger = it },
-                placeholder = "Viết tắt (vd: bmt)",
+                placeholder = s.shortcutTriggerPh,
                 mono = true
             )
             PillInputField(
                 value = expansion,
                 onValueChange = { expansion = it },
-                placeholder = "Nội dung (vd: Buôn Ma Thuột)",
+                placeholder = s.shortcutExpansionPh,
                 mono = false
             )
             Row(
@@ -119,7 +123,7 @@ fun ShortcutsCard(
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "Thêm",
+                    text = s.shortcutAdd,
                     color = OffsetPoppy.Colors.onInk,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import com.yjorimhdok.radekey.model.AppLanguage
 import com.yjorimhdok.radekey.model.ClipboardItem
 import com.yjorimhdok.radekey.model.InputMode
 import com.yjorimhdok.radekey.model.KeyVisualStyle
@@ -25,6 +26,7 @@ object ImeSystemHelper {
     const val KEY_CLIPBOARD = "clipboard"
     const val KEY_SETUP = "setup"
     const val KEY_SHORTCUTS = "shortcuts"
+    const val KEY_RECENT_EMOJIS = "recent_emojis"
 
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -86,6 +88,7 @@ object ImeSystemHelper {
     )
 
     fun serializeSettings(s: KeyboardSettings): String = JSONObject()
+        .put("appLanguage", s.appLanguage.wireId)
         .put("inputMode", s.inputMode.wireId)
         .put("enabledInputModes", JSONArray(s.enabledInputModes.map { it.wireId }))
         .put("theme", s.theme.wireId)
@@ -119,6 +122,7 @@ object ImeSystemHelper {
             val safeModes = (listOf(InputMode.EDE) + parsedModes.filter { it != InputMode.EDE })
             val parsedMode = InputMode.fromWireId(o.optString("inputMode", "ede"))
             KeyboardSettings(
+                appLanguage = AppLanguage.fromWireId(o.optString("appLanguage", "vi")),
                 inputMode = if (parsedMode in safeModes) parsedMode else InputMode.EDE,
                 enabledInputModes = safeModes,
                 theme = KeyboardThemeId.fromWireId(o.optString("theme", "light")),
@@ -246,5 +250,26 @@ object ImeSystemHelper {
             )
         }
         prefs.edit().putString(KEY_SHORTCUTS, arr.toString()).apply()
+    }
+
+    fun loadRecentEmojis(prefs: SharedPreferences): List<String> {
+        val raw = prefs.getString(KEY_RECENT_EMOJIS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i)
+                    if (s.isNotEmpty()) add(s)
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveRecentEmojis(prefs: SharedPreferences, items: List<String>) {
+        val arr = JSONArray()
+        items.take(28).forEach { arr.put(it) }
+        prefs.edit().putString(KEY_RECENT_EMOJIS, arr.toString()).apply()
     }
 }

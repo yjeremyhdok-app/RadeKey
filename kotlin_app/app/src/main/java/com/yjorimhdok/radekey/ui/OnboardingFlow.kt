@@ -6,6 +6,12 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +36,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,7 +65,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.yjorimhdok.radekey.MainActivity
+import com.yjorimhdok.radekey.i18n.getAppStrings
 import com.yjorimhdok.radekey.ime.ImeSystemHelper
+import com.yjorimhdok.radekey.model.AppLanguage
 import com.yjorimhdok.radekey.theme.OffsetPoppy
 import kotlinx.coroutines.delay
 
@@ -86,27 +95,30 @@ private fun bringAppToFront(context: Context) {
 
 /**
  * Real Android onboarding flow:
- * - Step 1 ("Đặt RadeKey làm ứng dụng cơ sở") opens Android Input Method Settings.
- * - Step 2 ("Đặt RadeKey làm bàn phím hệ thống") opens Android Input Method Picker.
- * - Both steps observe Settings.Secure changes + ON_RESUME + light polling to auto-return,
- *   auto-advance Step 1 -> Step 2, and show "Thiết lập thành công!" before entering the app.
+ * - Premium minimalist Splash screen (logo + RadeKey + "Bộ gõ tiếng Êđê", zero extra text).
+ * - Clean Welcome screen with RadeKeyLogo.
+ * - Step 1 ("Đặt RadeKey làm ứng dụng cơ sở") -> opens Android Input Method Settings.
+ * - Step 2 ("Đặt RadeKey làm bàn phím hệ thống") -> opens Android Input Method Picker,
+ *   and once selected goes straight into the app with NO separate success intermediate screen.
  */
 @Composable
 fun OnboardingFlow(
     initialStep: OnboardingStep = OnboardingStep.SPLASH,
+    appLanguage: AppLanguage = AppLanguage.VI,
     systemEnabled: Boolean,
     isDefaultKeyboard: Boolean,
     onEnableSystem: (Boolean) -> Unit,
     onSetDefault: (Boolean) -> Unit,
     onComplete: () -> Unit
 ) {
+    val s = getAppStrings(appLanguage)
     val context = LocalContext.current
     var step by remember(initialStep) { mutableStateOf(initialStep) }
     var allowAutoAdvanceStep1 by remember(initialStep) { mutableStateOf(true) }
     var awaitingEnableReturn by remember { mutableStateOf(false) }
     var awaitingDefaultReturn by remember { mutableStateOf(false) }
     var initialDefaultOnStep2 by remember { mutableStateOf(false) }
-    var showSuccess by remember { mutableStateOf(false) }
+    var didCompleteStep2 by remember { mutableStateOf(false) }
 
     val latestEnabled by rememberUpdatedState(systemEnabled)
     val latestDefault by rememberUpdatedState(isDefaultKeyboard)
@@ -171,14 +183,14 @@ fun OnboardingFlow(
     // Track initial default state when entering Step 2
     LaunchedEffect(step) {
         if (step == OnboardingStep.SPLASH) {
-            delay(1250)
+            delay(1350)
             refreshSystemState()
             step = OnboardingStep.WELCOME
         } else if (step == OnboardingStep.ENABLE_SYSTEM || step == OnboardingStep.SET_DEFAULT) {
             if (step == OnboardingStep.SET_DEFAULT) {
                 val (_, isDefaultNow) = refreshSystemState()
                 initialDefaultOnStep2 = isDefaultNow
-                showSuccess = false
+                didCompleteStep2 = false
             }
             while (true) {
                 refreshSystemState()
@@ -196,53 +208,26 @@ fun OnboardingFlow(
         }
     }
 
-    // Auto-complete Step 2 with confirmation once RadeKey becomes default keyboard
+    // Immediately enter app once RadeKey becomes the default system keyboard (no success card)
     LaunchedEffect(step, isDefaultKeyboard, awaitingDefaultReturn, initialDefaultOnStep2) {
         val shouldAutoComplete = step == OnboardingStep.SET_DEFAULT &&
             isDefaultKeyboard &&
             (awaitingDefaultReturn || !initialDefaultOnStep2)
-        if (shouldAutoComplete && !showSuccess) {
+        if (shouldAutoComplete && !didCompleteStep2) {
+            didCompleteStep2 = true
             awaitingDefaultReturn = false
-            showSuccess = true
-            delay(900)
             latestOnComplete()
         }
     }
 
     if (step == OnboardingStep.SPLASH) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(OffsetPoppy.Colors.canvas)
-                .clickable {
-                    refreshSystemState()
-                    step = OnboardingStep.WELCOME
-                }
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                RadeKeyLogo(size = 96.dp)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "RadeKey",
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = OffsetPoppy.Colors.ink
-                    )
-                    Text(
-                        text = "Bàn phím tiếng Êđê & tiếng Việt Telex",
-                        fontSize = 13.sp,
-                        color = OffsetPoppy.Colors.secondary,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
-                CmyTriDots(dotSize = 14.dp)
+        PremiumSplashScreen(
+            subtitle = s.splashSubtitle,
+            onTap = {
+                refreshSystemState()
+                step = OnboardingStep.WELCOME
             }
-        }
+        )
         return
     }
 
@@ -263,70 +248,45 @@ fun OnboardingFlow(
         ) {
             when (step) {
                 OnboardingStep.WELCOME -> {
-                    ProofCanvas(
-                        glyph = "Ƀ",
-                        height = 220.dp,
-                        interactive = false,
-                        labelLeft = "RadeKey",
-                        labelRight = "Êđê · Telex · EN"
-                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
                             .background(OffsetPoppy.Colors.card)
-                            .padding(22.dp),
+                            .padding(horizontal = 24.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(30.dp))
+                                .background(OffsetPoppy.Colors.canvas)
+                                .padding(8.dp)
+                        ) {
+                            RadeKeyLogo(size = 104.dp)
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                text = "Xin chào bạn",
+                                text = s.welcomeTitle,
                                 fontSize = 30.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = OffsetPoppy.Colors.ink
+                                color = OffsetPoppy.Colors.ink,
+                                textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Bàn phím Android gõ tiếng Êđê và tiếng Việt Telex, gọn nhẹ và dễ dùng.",
-                                fontSize = 15.sp,
+                                text = s.welcomeSubtitle,
+                                fontSize = 15.5.sp,
                                 lineHeight = 22.sp,
-                                color = OffsetPoppy.Colors.secondary
+                                color = OffsetPoppy.Colors.secondary,
+                                textAlign = TextAlign.Center
                             )
-                        }
-                        Column {
-                            val items = listOf(
-                                OffsetPoppy.Colors.cyan to "Đặt RadeKey làm ứng dụng cơ sở",
-                                OffsetPoppy.Colors.magenta to "Đặt RadeKey làm bàn phím hệ thống",
-                                OffsetPoppy.Colors.yellow to "Tùy chỉnh giao diện và gõ thử"
-                            )
-                            items.forEachIndexed { idx, (color, text) ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(color)
-                                    )
-                                    Text(
-                                        text = text,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = OffsetPoppy.Colors.ink
-                                    )
-                                }
-                                if (idx < items.lastIndex) {
-                                    HorizontalDivider(color = OffsetPoppy.Colors.canvas)
-                                }
-                            }
                         }
                     }
 
-                    PrimaryCapsuleButton(text = "Bắt đầu thiết lập", enabled = true) {
+                    PrimaryCapsuleButton(text = s.startSetup, enabled = true) {
                         val (enabled, _) = refreshSystemState()
                         allowAutoAdvanceStep1 = true
                         step = if (enabled) {
@@ -339,20 +299,21 @@ fun OnboardingFlow(
 
                 OnboardingStep.ENABLE_SYSTEM -> {
                     StepTopBar(
-                        title = "Bước 1",
+                        title = s.step1Title,
                         progress = "1 / 2",
+                        backCd = s.back,
                         onBack = { step = OnboardingStep.WELCOME }
                     )
                     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                         Text(
-                            text = "Đặt RadeKey làm ứng dụng cơ sở",
+                            text = s.step1Header,
                             fontSize = 26.sp,
                             lineHeight = 32.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = OffsetPoppy.Colors.ink
                         )
                         Text(
-                            text = "Bấm Thiết lập để mở Cài đặt Android và gạt bật RadeKey. Sau khi bật, ứng dụng sẽ tự chuyển sang Bước 2.",
+                            text = s.step1Subtitle,
                             fontSize = 15.sp,
                             lineHeight = 22.sp,
                             color = OffsetPoppy.Colors.secondary,
@@ -396,7 +357,7 @@ fun OnboardingFlow(
                                     color = OffsetPoppy.Colors.ink
                                 )
                                 Text(
-                                    text = if (systemEnabled) "Đã bật trong cài đặt Android" else "Chưa bật trong cài đặt Android",
+                                    text = if (systemEnabled) s.step1Enabled else s.step1Disabled,
                                     fontSize = 12.5.sp,
                                     color = OffsetPoppy.Colors.secondary
                                 )
@@ -405,21 +366,21 @@ fun OnboardingFlow(
                         if (systemEnabled) {
                             Icon(
                                 Icons.Default.Check,
-                                contentDescription = "Đã bật",
+                                contentDescription = s.step1Enabled,
                                 tint = OffsetPoppy.Colors.ink,
                                 modifier = Modifier.size(20.dp)
                             )
                         } else {
                             Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Mở cài đặt",
+                                contentDescription = s.step1Cta,
                                 tint = OffsetPoppy.Colors.secondary
                             )
                         }
                     }
 
                     PrimaryCapsuleButton(
-                        text = if (systemEnabled) "Tiếp tục Bước 2" else "Thiết lập",
+                        text = if (systemEnabled) s.step1Continue else s.step1Cta,
                         enabled = true
                     ) {
                         if (systemEnabled) {
@@ -432,7 +393,7 @@ fun OnboardingFlow(
                     }
 
                     Text(
-                        text = "Bỏ qua và vào thẳng ứng dụng",
+                        text = s.step1Skip,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = OffsetPoppy.Colors.secondary,
@@ -446,8 +407,9 @@ fun OnboardingFlow(
 
                 OnboardingStep.SET_DEFAULT -> {
                     StepTopBar(
-                        title = "Bước 2",
+                        title = s.step2Title,
                         progress = "2 / 2",
+                        backCd = s.back,
                         onBack = {
                             allowAutoAdvanceStep1 = false
                             step = OnboardingStep.ENABLE_SYSTEM
@@ -455,18 +417,14 @@ fun OnboardingFlow(
                     )
                     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                         Text(
-                            text = "Đặt RadeKey làm bàn phím hệ thống",
+                            text = s.step2Header,
                             fontSize = 26.sp,
                             lineHeight = 32.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = OffsetPoppy.Colors.ink
                         )
                         Text(
-                            text = if (showSuccess) {
-                                "Đã kích hoạt bàn phím hệ thống. Đang chuyển vào ứng dụng..."
-                            } else {
-                                "Bấm Thiết lập để mở cài đặt bàn phím hệ thống Android và chọn RadeKey."
-                            },
+                            text = s.step2Subtitle,
                             fontSize = 15.sp,
                             lineHeight = 22.sp,
                             color = OffsetPoppy.Colors.secondary,
@@ -474,126 +432,57 @@ fun OnboardingFlow(
                         )
                     }
 
-                    if (showSuccess || isDefaultKeyboard) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
-                                .background(OffsetPoppy.Colors.card)
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(OffsetPoppy.Colors.cyan),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Check,
-                                    contentDescription = "Thành công",
-                                    tint = OffsetPoppy.Colors.ink,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Thiết lập thành công!",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = OffsetPoppy.Colors.ink
-                                )
-                                Text(
-                                    text = "RadeKey đã là bàn phím hệ thống của bạn",
-                                    fontSize = 12.5.sp,
-                                    color = OffsetPoppy.Colors.secondary
-                                )
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
-                                .background(OffsetPoppy.Colors.card)
-                                .clickable {
-                                    if (ImeSystemHelper.isRadeKeyEnabled(context)) {
-                                        awaitingDefaultReturn = true
-                                        ImeSystemHelper.showInputMethodPicker(context)
-                                    } else {
-                                        allowAutoAdvanceStep1 = true
-                                        awaitingEnableReturn = true
-                                        ImeSystemHelper.openInputMethodSettings(context)
-                                    }
-                                }
-                                .padding(18.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                RadeKeyLogo(size = 32.dp)
-                                Column {
-                                    Text(
-                                        text = "RadeKey",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = OffsetPoppy.Colors.ink
-                                    )
-                                    Text(
-                                        text = if (!systemEnabled) {
-                                            "Cần bật RadeKey ở Bước 1 trước"
-                                        } else {
-                                            "Chạm để chọn bàn phím hệ thống"
-                                        },
-                                        fontSize = 12.5.sp,
-                                        color = OffsetPoppy.Colors.secondary
-                                    )
-                                }
-                            }
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Chọn bàn phím",
-                                tint = OffsetPoppy.Colors.secondary
+                    // Status-only card
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
+                            .background(OffsetPoppy.Colors.card)
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RadeKeyLogo(size = 36.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "RadeKey",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OffsetPoppy.Colors.ink
+                            )
+                            Text(
+                                text = if (isDefaultKeyboard) s.setupBaseOn else s.step2NotDefault,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                                color = OffsetPoppy.Colors.secondary
                             )
                         }
                     }
 
-                    if (isDefaultKeyboard) {
-                        PrimaryCapsuleButton(text = "Vào ứng dụng RadeKey", enabled = true) {
+                    PrimaryCapsuleButton(text = s.step2Cta, enabled = true) {
+                        if (isDefaultKeyboard) {
                             onComplete()
-                        }
-                    } else {
-                        PrimaryCapsuleButton(text = "Thiết lập", enabled = true) {
-                            if (ImeSystemHelper.isRadeKeyEnabled(context)) {
-                                awaitingDefaultReturn = true
-                                ImeSystemHelper.showInputMethodPicker(context)
-                            } else {
-                                allowAutoAdvanceStep1 = true
-                                awaitingEnableReturn = true
-                                ImeSystemHelper.openInputMethodSettings(context)
-                            }
+                        } else if (ImeSystemHelper.isRadeKeyEnabled(context)) {
+                            awaitingDefaultReturn = true
+                            ImeSystemHelper.showInputMethodPicker(context)
+                        } else {
+                            allowAutoAdvanceStep1 = true
+                            awaitingEnableReturn = true
+                            ImeSystemHelper.openInputMethodSettings(context)
                         }
                     }
 
-                    if (!showSuccess) {
-                        Text(
-                            text = "Để sau, vào app ngay",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = OffsetPoppy.Colors.secondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onComplete() }
-                                .padding(vertical = 8.dp)
-                        )
-                    }
+                    Text(
+                        text = s.step2Skip,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = OffsetPoppy.Colors.secondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onComplete() }
+                            .padding(vertical = 8.dp)
+                    )
                 }
 
                 OnboardingStep.SPLASH -> Unit
@@ -603,9 +492,81 @@ fun OnboardingFlow(
 }
 
 @Composable
-fun CmyTriDots(dotSize: androidx.compose.ui.unit.Dp) {
-    androidx.compose.foundation.Canvas(
+fun PremiumSplashScreen(
+    subtitle: String,
+    onTap: () -> Unit
+) {
+    val transition = rememberInfiniteTransition(label = "splashPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dotPulse"
+    )
+
+    Box(
         modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFFFFF), OffsetPoppy.Colors.canvas)
+                )
+            )
+            .clickable { onTap() }
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(22.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .shadow(
+                        elevation = 22.dp,
+                        shape = RoundedCornerShape(34.dp),
+                        ambientColor = Color(0x2214141A),
+                        spotColor = Color(0x2414141A)
+                    )
+                    .clip(RoundedCornerShape(34.dp))
+                    .background(OffsetPoppy.Colors.card)
+                    .padding(10.dp)
+            ) {
+                RadeKeyLogo(size = 108.dp)
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "RadeKey",
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.8).sp,
+                    color = OffsetPoppy.Colors.ink
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = OffsetPoppy.Colors.secondary,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+
+            CmyTriDots(dotSize = 10.dp, modifier = Modifier.alpha(pulse))
+        }
+    }
+}
+
+@Composable
+fun CmyTriDots(
+    dotSize: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.Canvas(
+        modifier = modifier
             .size(width = dotSize * 2.4f, height = dotSize)
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     ) {
@@ -618,7 +579,12 @@ fun CmyTriDots(dotSize: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun StepTopBar(title: String, progress: String, onBack: () -> Unit) {
+private fun StepTopBar(
+    title: String,
+    progress: String,
+    backCd: String = "Quay lại",
+    onBack: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -635,7 +601,7 @@ private fun StepTopBar(title: String, progress: String, onBack: () -> Unit) {
                 .clickable { onBack() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Quay lại", tint = OffsetPoppy.Colors.ink)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, backCd, tint = OffsetPoppy.Colors.ink)
         }
         Text(title, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = OffsetPoppy.Colors.ink)
         Text(progress, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.secondary)

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { TextShortcut } from '../types/keyboard';
+import { AppLanguage, TextShortcut } from '../types/keyboard';
 import { OFFSET_POPPY } from '../theme/offsetPoppy';
+import { getAppStrings } from '../i18n/appStrings';
 
 interface ShortcutsCardProps {
   shortcuts: TextShortcut[];
+  appLanguage?: AppLanguage;
   onAdd: (trigger: string, expansion: string) => void;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
@@ -12,10 +14,12 @@ interface ShortcutsCardProps {
 
 export const ShortcutsCard: React.FC<ShortcutsCardProps> = ({
   shortcuts,
+  appLanguage = 'vi',
   onAdd,
   onToggle,
   onDelete,
 }) => {
+  const s = getAppStrings(appLanguage);
   const [trigger, setTrigger] = useState('');
   const [expansion, setExpansion] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +31,11 @@ export const ShortcutsCard: React.FC<ShortcutsCardProps> = ({
     const cleanTrigger = trigger.trim().toLowerCase().replace(/\s+/g, '');
     const cleanExpansion = expansion.trim();
     if (!cleanTrigger || !cleanExpansion) {
-      setError('Nhập cả phím tắt lẫn nội dung mở rộng.');
+      setError(s.shortcutErrEmpty);
       return;
     }
-    if (shortcuts.some((s) => s.trigger.toLowerCase() === cleanTrigger)) {
-      setError(`Phím tắt "${cleanTrigger}" đã tồn tại.`);
+    if (shortcuts.some((item) => item.trigger.toLowerCase() === cleanTrigger)) {
+      setError(s.shortcutErrExists(cleanTrigger));
       return;
     }
     setError(null);
@@ -45,14 +49,14 @@ export const ShortcutsCard: React.FC<ShortcutsCardProps> = ({
       className="p-[18px] flex flex-col gap-3.5"
       style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
     >
-      <h3 className="text-[17px] font-semibold">Từ điển gõ tắt</h3>
+      <h3 className="text-[17px] font-semibold">{s.shortcutsTitle}</h3>
 
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
         <input
           type="text"
           value={trigger}
           onChange={(e) => setTrigger(e.target.value)}
-          placeholder="Viết tắt (vd: bmt)"
+          placeholder={s.shortcutTriggerPh}
           className="h-11 px-4 rounded-full text-[13.5px] font-mono outline-none sm:w-[140px] shrink-0"
           style={{ backgroundColor: canvas, color: ink }}
         />
@@ -60,7 +64,7 @@ export const ShortcutsCard: React.FC<ShortcutsCardProps> = ({
           type="text"
           value={expansion}
           onChange={(e) => setExpansion(e.target.value)}
-          placeholder="Nội dung (vd: Buôn Ma Thuột)"
+          placeholder={s.shortcutExpansionPh}
           className="h-11 px-4 rounded-full text-[13.5px] outline-none sm:flex-1 shrink-0 min-w-0"
           style={{ backgroundColor: canvas, color: ink }}
         />
@@ -70,7 +74,7 @@ export const ShortcutsCard: React.FC<ShortcutsCardProps> = ({
           style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
         >
           <Plus className="w-4 h-4" strokeWidth={2.5} />
-          Thêm
+          {s.shortcutAdd}
         </button>
       </form>
 

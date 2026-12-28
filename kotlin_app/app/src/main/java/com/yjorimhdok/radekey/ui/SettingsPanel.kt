@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yjorimhdok.radekey.i18n.getAppStrings
+import com.yjorimhdok.radekey.model.AppLanguage
 import com.yjorimhdok.radekey.model.INPUT_MODE_META
 import com.yjorimhdok.radekey.model.InputMode
 import com.yjorimhdok.radekey.model.KEYBOARD_THEMES
@@ -57,15 +58,13 @@ private val ALL_INPUT_MODES = listOf(
     InputMode.EN
 )
 
-private val KEY_STYLE_OPTIONS = listOf(
-    KeyStyleOption(KeyVisualStyle.HYBRID, "Lai iPhone & Google", "Bo nhẹ, bóng mềm, thanh công cụ gọn"),
-    KeyStyleOption(KeyVisualStyle.GBOARD, "Google", "Phẳng, bo tròn kiểu Material You"),
-    KeyStyleOption(KeyVisualStyle.IPHONE, "iPhone", "Nổi khối cổ điển, viền mảnh rõ")
+private val APP_LANGUAGES = listOf(
+    AppLanguage.VI,
+    AppLanguage.EDE
 )
 
 /**
- * 1:1 port of src/components/SettingsPanel.tsx
- * (After removing circled Chiều cao phím/Một tay/Âm thanh card & Sao lưu & khôi phục card)
+ * 1:1 port of src/components/SettingsPanel.tsx with Display Language selector (Tiếng Việt / Klei Êđê).
  */
 @Composable
 fun SettingsPanel(
@@ -80,8 +79,15 @@ fun SettingsPanel(
     onSetDefaultKeyboard: (() -> Unit)? = null,
     onGoToTest: (() -> Unit)? = null
 ) {
+    val s = getAppStrings(settings.appLanguage)
     val showSettings = section == "all" || section == "settings"
     val showThemes = section == "all" || section == "themes"
+
+    val keyStyleOptions = listOf(
+        KeyStyleOption(KeyVisualStyle.HYBRID, s.keyStyleHybrid, s.keyStyleHybridDesc),
+        KeyStyleOption(KeyVisualStyle.GBOARD, s.keyStyleGboard, s.keyStyleGboardDesc),
+        KeyStyleOption(KeyVisualStyle.IPHONE, s.keyStyleIphone, s.keyStyleIphoneDesc)
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // System setup card: enable as system keyboard + set as default keyboard
@@ -117,7 +123,7 @@ fun SettingsPanel(
                         )
                         Column {
                             Text(
-                                text = "Đặt thành bàn phím hệ thống",
+                                text = s.setupSystemTitle,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = OffsetPoppy.Colors.ink,
@@ -125,7 +131,7 @@ fun SettingsPanel(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (systemEnabled) "Đã kích hoạt trong hệ thống" else "Chưa kích hoạt",
+                                text = if (systemEnabled) s.setupSystemOn else s.setupSystemOff,
                                 fontSize = 12.5.sp,
                                 color = OffsetPoppy.Colors.secondary,
                                 maxLines = 1,
@@ -166,7 +172,7 @@ fun SettingsPanel(
                         )
                         Column {
                             Text(
-                                text = "Đặt thành bàn phím cơ sở",
+                                text = s.setupBaseTitle,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = OffsetPoppy.Colors.ink,
@@ -175,9 +181,9 @@ fun SettingsPanel(
                             )
                             Text(
                                 text = when {
-                                    isDefaultKeyboard -> "Đang dùng làm bàn phím mặc định"
-                                    systemEnabled -> "Chạm để chọn làm mặc định"
-                                    else -> "Cần bật bàn phím hệ thống trước"
+                                    isDefaultKeyboard -> s.setupBaseOn
+                                    systemEnabled -> s.setupBaseReady
+                                    else -> s.setupBaseNeedFirst
                                 },
                                 fontSize = 12.5.sp,
                                 color = OffsetPoppy.Colors.secondary,
@@ -210,7 +216,7 @@ fun SettingsPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Text("Xem trước bàn phím", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.ink)
+                    Text(s.themePreviewTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.ink)
                     Text(
                         text = KEYBOARD_THEMES[settings.theme]?.name ?: "",
                         fontSize = 12.sp,
@@ -229,7 +235,7 @@ fun SettingsPanel(
                     .padding(OffsetPoppy.Spacing.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("Màu bàn phím", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.ink)
+                Text(s.themeColorTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.ink)
                 THEME_IDS.chunked(3).forEach { rowIds ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -287,9 +293,9 @@ fun SettingsPanel(
                     .padding(OffsetPoppy.Spacing.cardPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Kiểu dáng phím", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.ink)
+                Text(s.keyStyleTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OffsetPoppy.Colors.ink)
                 Column {
-                    KEY_STYLE_OPTIONS.forEachIndexed { idx, opt ->
+                    keyStyleOptions.forEachIndexed { idx, opt ->
                         val active = settings.keyStyle == opt.id
                         val dot = when (idx) {
                             0 -> OffsetPoppy.Colors.cyan
@@ -322,13 +328,13 @@ fun SettingsPanel(
                                 }
                             }
                             Text(
-                                text = if (active) "Đang dùng" else "Chọn",
+                                text = if (active) s.displayLangUsing else s.displayLangPick,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (active) OffsetPoppy.Colors.ink else OffsetPoppy.Colors.secondary
                             )
                         }
-                        if (idx < KEY_STYLE_OPTIONS.lastIndex) {
+                        if (idx < keyStyleOptions.lastIndex) {
                             HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                         }
                     }
@@ -346,7 +352,7 @@ fun SettingsPanel(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Áp dụng & gõ thử",
+                        text = s.applyAndTest,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = OffsetPoppy.Colors.onInk
@@ -357,6 +363,63 @@ fun SettingsPanel(
 
         // Full Settings cards
         if (showSettings) {
+            // Display language selector (Tiếng Việt / Klei Êđê)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
+                    .background(OffsetPoppy.Colors.card)
+                    .padding(horizontal = OffsetPoppy.Spacing.cardPadding, vertical = 12.dp)
+            ) {
+                Text(
+                    text = s.displayLangTitle,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OffsetPoppy.Colors.ink,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                APP_LANGUAGES.forEachIndexed { idx, lang ->
+                    val active = settings.appLanguage == lang
+                    val dotColor = if (lang == AppLanguage.EDE) OffsetPoppy.Colors.cyan else OffsetPoppy.Colors.magenta
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable { onChange(settings.copy(appLanguage = lang)) }
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) dotColor else OffsetPoppy.Colors.canvas)
+                            )
+                            Text(
+                                text = if (lang == AppLanguage.EDE) s.displayLangEde else s.displayLangVi,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = OffsetPoppy.Colors.ink
+                            )
+                        }
+                        Text(
+                            text = if (active) s.displayLangUsing else s.displayLangPick,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (active) OffsetPoppy.Colors.ink else OffsetPoppy.Colors.secondary
+                        )
+                    }
+                    if (idx < APP_LANGUAGES.lastIndex) {
+                        HorizontalDivider(color = OffsetPoppy.Colors.canvas)
+                    }
+                }
+            }
+
             // Keyboard / Input mode picker with Êđê locked as default
             Column(
                 modifier = Modifier
@@ -366,7 +429,7 @@ fun SettingsPanel(
                     .padding(horizontal = OffsetPoppy.Spacing.cardPadding, vertical = 12.dp)
             ) {
                 Text(
-                    text = "Chọn bàn phím",
+                    text = s.chooseKeyboardTitle,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = OffsetPoppy.Colors.ink,
@@ -422,9 +485,9 @@ fun SettingsPanel(
                                 )
                                 Text(
                                     text = when {
-                                        isDefaultMode -> "Mặc định (luôn bật)"
-                                        checked -> "Đang bật khi chuyển bàn phím"
-                                        else -> "Đã tắt"
+                                        isDefaultMode -> s.modeDefaultLocked
+                                        checked -> s.modeEnabledDesc
+                                        else -> s.modeDisabledDesc
                                     },
                                     fontSize = 12.5.sp,
                                     color = OffsetPoppy.Colors.secondary,
@@ -472,57 +535,57 @@ fun SettingsPanel(
             ) {
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.cyan,
-                    label = "Hàng phím số",
-                    description = "Luôn hiển thị hàng 1–0 phía trên Q–P",
+                    label = s.settingNumberRow,
+                    description = s.settingNumberRowDesc,
                     checked = settings.showNumberRow
                 ) { onChange(settings.copy(showNumberRow = !settings.showNumberRow)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.yellow,
-                    label = "Thanh ký tự Êđê",
-                    description = "Hiện hàng phím ƀ, č, đ, ñ, ă... phía trên",
+                    label = s.settingEdeBar,
+                    description = s.settingEdeBarDesc,
                     checked = settings.showEdeQuickBar
                 ) { onChange(settings.copy(showEdeQuickBar = !settings.showEdeQuickBar)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.magenta,
-                    label = "Viền phím",
-                    description = "Phân tách rõ ranh giới từng phím",
+                    label = s.settingKeyBorders,
+                    description = s.settingKeyBordersDesc,
                     checked = settings.showKeyBorders
                 ) { onChange(settings.copy(showKeyBorders = !settings.showKeyBorders)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.yellow,
-                    label = "Phóng to khi chạm",
-                    description = "Hiện bóng ký tự nổi phía trên phím",
+                    label = s.settingKeyPopup,
+                    description = s.settingKeyPopupDesc,
                     checked = settings.showKeyPopup
                 ) { onChange(settings.copy(showKeyPopup = !settings.showKeyPopup)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.magenta,
-                    label = "Vuốt để gõ",
-                    description = "Lướt qua các chữ cái để điền từ",
+                    label = s.settingGlide,
+                    description = s.settingGlideDesc,
                     checked = settings.glideTyping
                 ) { onChange(settings.copy(glideTyping = !settings.glideTyping)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.cyan,
-                    label = "Thanh gợi ý từ",
-                    description = "Dự đoán từ ngay phía trên bàn phím",
+                    label = s.settingSuggestions,
+                    description = s.settingSuggestionsDesc,
                     checked = settings.showSuggestions
                 ) { onChange(settings.copy(showSuggestions = !settings.showSuggestions)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.ink,
-                    label = "Rung phản hồi",
-                    description = "Rung nhẹ khi chạm phím trên Android",
+                    label = s.settingVibrate,
+                    description = s.settingVibrateDesc,
                     checked = settings.vibrate
                 ) { onChange(settings.copy(vibrate = !settings.vibrate)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.yellow,
-                    label = "Hai dấu cách thành dấu chấm",
-                    description = "Chạm đúp phím cách để kết thúc câu",
+                    label = s.settingDoubleSpace,
+                    description = s.settingDoubleSpaceDesc,
                     checked = settings.doubleSpacePeriod
                 ) { onChange(settings.copy(doubleSpacePeriod = !settings.doubleSpacePeriod)) }
             }
@@ -543,7 +606,7 @@ fun SettingsPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Phiên bản", fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.ink)
+                    Text(s.versionLabel, fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.ink)
                     Text("1.0.0", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.secondary)
                 }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
@@ -555,7 +618,7 @@ fun SettingsPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Người phát triển", fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.ink)
+                    Text(s.developerLabel, fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = OffsetPoppy.Colors.ink)
                     Text(
                         text = "Jeremy S.M Hendrawan",
                         fontSize = 14.5.sp,
