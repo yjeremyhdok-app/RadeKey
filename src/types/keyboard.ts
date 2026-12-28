@@ -42,6 +42,7 @@ export interface KeyboardSettings {
   theme: KeyboardThemeId;
   keyStyle: KeyVisualStyle;
   showNumberRow: boolean;
+  showEdeQuickBar: boolean;
   showKeyBorders: boolean;
   showKeyPopup: boolean;
   soundPreset: SoundPreset;

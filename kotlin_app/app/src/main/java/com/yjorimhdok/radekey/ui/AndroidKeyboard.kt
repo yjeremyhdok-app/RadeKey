@@ -145,9 +145,9 @@ fun AndroidKeyboard(
     }
     val showBorder = settings.showKeyBorders || settings.keyStyle == KeyVisualStyle.IPHONE
 
-    val panelHeightDp: Dp = remember(settings.heightPreset, settings.inputMode, settings.showNumberRow) {
+    val panelHeightDp: Dp = remember(settings.heightPreset, settings.inputMode, settings.showNumberRow, settings.showEdeQuickBar) {
         val rows = if (settings.showNumberRow) 5 else 4
-        val edeBonus = if (settings.inputMode == InputMode.EDE) 38 else 0
+        val edeBonus = if (settings.inputMode == InputMode.EDE && settings.showEdeQuickBar) 38 else 0
         (rows * (settings.heightPreset.keyHeightDp + 7) + edeBonus + 52).dp
     }
 
@@ -331,7 +331,7 @@ fun AndroidKeyboard(
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         // Êđê quick special char strip
-                        if (layer == KeyboardLayer.ALPHA && settings.inputMode == InputMode.EDE) {
+                        if (layer == KeyboardLayer.ALPHA && settings.inputMode == InputMode.EDE && settings.showEdeQuickBar) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

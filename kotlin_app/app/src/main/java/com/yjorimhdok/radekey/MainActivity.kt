@@ -402,11 +402,19 @@ fun RadeKeyApp() {
             onEnableSystem = { saveSetup(setup.copy(systemEnabled = it)) },
             onSetDefault = { saveSetup(setup.copy(isDefaultKeyboard = it)) },
             onComplete = {
-                saveSetup(setup.copy(completed = true))
+                val realEnabled = ImeSystemHelper.isRadeKeyEnabled(context)
+                val realDefault = ImeSystemHelper.isRadeKeyDefault(context)
+                saveSetup(
+                    setup.copy(
+                        completed = true,
+                        systemEnabled = realEnabled,
+                        isDefaultKeyboard = realDefault
+                    )
+                )
                 onboardingActive = false
                 onboardingStartStep = OnboardingStep.SPLASH
                 activeTab = AppTab.TEST
-                toast = "Đã sẵn sàng dùng RadeKey"
+                toast = if (realDefault) "Thiết lập thành công!" else "Đã sẵn sàng dùng RadeKey"
             }
         )
         return
@@ -616,6 +624,17 @@ fun RadeKeyApp() {
                                 onReplayOnboarding = {
                                     onboardingStartStep = OnboardingStep.WELCOME
                                     onboardingActive = true
+                                },
+                                onEnableSystemSettings = {
+                                    ImeSystemHelper.openInputMethodSettings(context)
+                                },
+                                onSetDefaultKeyboard = {
+                                    if (ImeSystemHelper.isRadeKeyEnabled(context)) {
+                                        ImeSystemHelper.showInputMethodPicker(context)
+                                    } else {
+                                        toast = "Hãy bật RadeKey trong Cài đặt bàn phím trước"
+                                        ImeSystemHelper.openInputMethodSettings(context)
+                                    }
                                 }
                             )
                         }

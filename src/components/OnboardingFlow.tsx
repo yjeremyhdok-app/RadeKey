@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, Keyboard, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { RadeKeyLogo } from './RadeKeyLogo';
 import { ProofCanvas } from './ProofCanvas';
 import { OFFSET_POPPY } from '../theme/offsetPoppy';
@@ -15,12 +15,6 @@ interface OnboardingFlowProps {
   onComplete: () => void;
 }
 
-const SYSTEM_KEYBOARDS = [
-  { id: 'gboard', name: 'Gboard', subtitle: 'Bàn phím Google' },
-  { id: 'samsung', name: 'Bàn phím Samsung', subtitle: 'Bàn phím hệ thống' },
-  { id: 'radekey', name: 'RadeKey', subtitle: 'Tiếng Êđê & Tiếng Việt Telex' },
-];
-
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   initialStep = 'splash',
   systemEnabled,
@@ -30,8 +24,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onComplete,
 }) => {
   const [step, setStep] = useState<OnboardingStep>(initialStep);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [selectedIme, setSelectedIme] = useState<string>(isDefaultKeyboard ? 'radekey' : 'gboard');
+  const [showSuccess, setShowSuccess] = useState(false);
+
+  useEffect(() => {
+    setStep(initialStep);
+    setShowSuccess(false);
+  }, [initialStep]);
 
   useEffect(() => {
     if (step !== 'splash') return;
@@ -41,24 +39,32 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     return () => window.clearTimeout(timer);
   }, [step]);
 
-  const handleSystemToggle = () => {
-    if (systemEnabled) {
-      onEnableSystem(false);
-      onSetDefault(false);
-      setSelectedIme('gboard');
+  useEffect(() => {
+    if (!showSuccess) return;
+    const timer = window.setTimeout(() => {
+      onComplete();
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [showSuccess, onComplete]);
+
+  const handleSetupStep1 = () => {
+    onEnableSystem(true);
+    window.setTimeout(() => {
+      setStep('set-default');
+    }, 250);
+  };
+
+  const handleSetupStep2 = () => {
+    if (!systemEnabled) {
+      onEnableSystem(true);
+      window.setTimeout(() => {
+        onSetDefault(true);
+        setShowSuccess(true);
+      }, 250);
       return;
     }
-    setConfirmOpen(true);
-  };
-
-  const confirmEnableRadeKey = () => {
-    setConfirmOpen(false);
-    onEnableSystem(true);
-  };
-
-  const handlePickIme = (id: string) => {
-    setSelectedIme(id);
-    onSetDefault(id === 'radekey');
+    onSetDefault(true);
+    setShowSuccess(true);
   };
 
   const { canvas, card, ink, secondary, cyan, magenta, yellow } = OFFSET_POPPY.colors;
@@ -96,7 +102,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col items-center justify-center px-4 py-6"
+      className="min-h-screen w-full flex flex-col items-center justify-start px-4 pt-6 pb-8"
       style={{ backgroundColor: canvas, color: ink }}
     >
       <div className="w-full max-w-[420px] flex flex-col gap-4">
@@ -123,15 +129,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   Xin chào bạn
                 </h1>
                 <p className="text-[15px] leading-relaxed" style={{ color: secondary }}>
-                  Bàn phím Android gõ tiếng Êđê và tiếng Việt Telex, đầy đủ dấu, trình bày gọn như tờ in thử.
+                  Bàn phím Android gõ tiếng Êđê và tiếng Việt Telex, gọn nhẹ và dễ dùng.
                 </p>
               </div>
 
               <div className="flex flex-col divide-y" style={{ borderColor: canvas }}>
                 {[
-                  { color: cyan, text: 'Thiết đặt RadeKey làm bàn phím hệ thống' },
-                  { color: magenta, text: 'Chọn RadeKey làm bàn phím cơ sở (mặc định)' },
-                  { color: yellow, text: 'Tùy chỉnh giao diện và gõ thử văn bản' },
+                  { color: cyan, text: 'Đặt RadeKey làm ứng dụng cơ sở' },
+                  { color: magenta, text: 'Đặt RadeKey làm bàn phím hệ thống' },
+                  { color: yellow, text: 'Tùy chỉnh giao diện và gõ thử' },
                 ].map((item, idx) => (
                   <div
                     key={idx}
@@ -151,7 +157,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
             <button
               type="button"
-              onClick={() => setStep('enable-system')}
+              onClick={() => setStep(systemEnabled ? 'set-default' : 'enable-system')}
               className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.985]"
               style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
             >
@@ -161,7 +167,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           </>
         )}
 
-        {/* Step 1: Enable as System Keyboard */}
+        {/* Step 1: Enable RadeKey as base app */}
         {step === 'enable-system' && (
           <>
             <div className="flex items-center justify-between px-1">
@@ -180,88 +186,49 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             </div>
 
             <div className="px-1 pt-1">
-              <h2 className="op-display text-[26px] leading-[1.18]" style={{ textWrap: 'balance' }}>
-                Thiết đặt hệ thống
+              <h2 className="op-display text-[26px] leading-[1.2]" style={{ textWrap: 'balance' }}>
+                Đặt RadeKey làm ứng dụng cơ sở
               </h2>
               <p className="text-[15px] mt-1.5 leading-relaxed" style={{ color: secondary }}>
-                Gạt công tắc bên dưới để kích hoạt RadeKey trong danh sách bàn phím Android.
+                Bấm Thiết lập để mở Cài đặt Android và gạt bật RadeKey. Sau khi bật, ứng dụng sẽ tự chuyển sang Bước 2.
               </p>
             </div>
 
-            {/* Borderless white card */}
-            <div
-              className="px-[18px] py-2 divide-y"
+            <button
+              type="button"
+              onClick={handleSetupStep1}
+              className="w-full flex items-center justify-between gap-3 p-[18px] text-left transition-transform active:scale-[0.99]"
               style={{
                 backgroundColor: card,
                 borderRadius: OFFSET_POPPY.radii.card,
               }}
             >
-              <div
-                className="flex items-center justify-between gap-3 py-3.5 opacity-55"
-                style={{ borderColor: canvas }}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className="w-[22px] h-[22px] rounded-full shrink-0"
-                    style={{ backgroundColor: OFFSET_POPPY.colors.tickOff }}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[16px] font-medium truncate">Gboard</div>
-                    <div className="text-[12.5px]" style={{ color: secondary }}>
-                      Bàn phím Google
-                    </div>
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-[22px] h-[22px] rounded-full shrink-0"
+                  style={{ backgroundColor: systemEnabled ? cyan : OFFSET_POPPY.colors.hairline }}
+                />
+                <div className="min-w-0">
+                  <div className="text-[16px] font-semibold truncate">RadeKey</div>
+                  <div className="text-[12.5px] truncate" style={{ color: secondary }}>
+                    {systemEnabled ? 'Đã bật trong cài đặt Android' : 'Chưa bật trong cài đặt Android'}
                   </div>
                 </div>
-                <span
-                  className="w-11 h-6 rounded-full relative shrink-0"
-                  style={{ backgroundColor: OFFSET_POPPY.colors.tickOff }}
-                >
-                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-white" />
-                </span>
               </div>
-
-              <button
-                type="button"
-                onClick={handleSystemToggle}
-                className="w-full flex items-center justify-between gap-3 py-3.5 text-left"
-                style={{ borderColor: canvas }}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className="w-[22px] h-[22px] rounded-full shrink-0"
-                    style={{ backgroundColor: systemEnabled ? cyan : OFFSET_POPPY.colors.hairline }}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[16px] font-semibold truncate">RadeKey</div>
-                    <div className="text-[12.5px] truncate" style={{ color: secondary }}>
-                      {systemEnabled ? 'Đã kích hoạt hệ thống' : 'Chạm để kích hoạt'}
-                    </div>
-                  </div>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="w-11 h-6 rounded-full relative shrink-0 transition-colors"
-                  style={{
-                    backgroundColor: systemEnabled ? ink : OFFSET_POPPY.colors.tickOff,
-                  }}
-                >
-                  <span
-                    className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform duration-150 ${
-                      systemEnabled ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </span>
-              </button>
-            </div>
+              {systemEnabled ? (
+                <Check className="w-5 h-5 shrink-0" style={{ color: ink }} />
+              ) : (
+                <ChevronRight className="w-5 h-5 shrink-0" style={{ color: secondary }} />
+              )}
+            </button>
 
             <button
               type="button"
-              onClick={() => setStep('set-default')}
-              disabled={!systemEnabled}
-              className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-opacity disabled:opacity-35 active:scale-[0.985]"
+              onClick={() => (systemEnabled ? setStep('set-default') : handleSetupStep1())}
+              className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.985]"
               style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
             >
-              Chọn bàn phím cơ sở
+              {systemEnabled ? 'Tiếp tục Bước 2' : 'Thiết lập'}
               <ArrowRight className="w-4 h-4" strokeWidth={2.4} />
             </button>
 
@@ -276,7 +243,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           </>
         )}
 
-        {/* Step 2: Set as Default (Base) Keyboard */}
+        {/* Step 2: Set RadeKey as system keyboard */}
         {step === 'set-default' && (
           <>
             <div className="flex items-center justify-between px-1">
@@ -295,128 +262,85 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             </div>
 
             <div className="px-1 pt-1">
-              <h2 className="op-display text-[26px] leading-[1.18]" style={{ textWrap: 'balance' }}>
-                Bàn phím cơ sở
+              <h2 className="op-display text-[26px] leading-[1.2]" style={{ textWrap: 'balance' }}>
+                Đặt RadeKey làm bàn phím hệ thống
               </h2>
               <p className="text-[15px] mt-1.5 leading-relaxed" style={{ color: secondary }}>
-                Chọn RadeKey làm phương thức nhập mặc định khi mở ô văn bản trên Android.
+                {showSuccess
+                  ? 'Đã kích hoạt bàn phím hệ thống. Đang chuyển vào ứng dụng...'
+                  : 'Bấm Thiết lập để mở cài đặt bàn phím hệ thống Android và chọn RadeKey.'}
               </p>
             </div>
 
-            <div
-              className="px-[18px] py-2 divide-y"
-              style={{
-                backgroundColor: card,
-                borderRadius: OFFSET_POPPY.radii.card,
-              }}
-            >
-              {SYSTEM_KEYBOARDS.map((kb) => {
-                const active = selectedIme === kb.id;
-                const isRade = kb.id === 'radekey';
-                return (
-                  <button
-                    key={kb.id}
-                    type="button"
-                    onClick={() => handlePickIme(kb.id)}
-                    className="w-full flex items-center justify-between gap-3 py-3.5 text-left"
-                    style={{ borderColor: canvas }}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {isRade ? (
-                        <RadeKeyLogo size={32} className="shrink-0" />
-                      ) : (
-                        <div
-                          className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: canvas }}
-                        >
-                          <Keyboard className="w-4 h-4" style={{ color: secondary }} />
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-[16px] font-semibold truncate">{kb.name}</div>
-                        <div className="text-[12.5px] truncate" style={{ color: secondary }}>
-                          {kb.subtitle}
-                        </div>
-                      </div>
+            {showSuccess || isDefaultKeyboard ? (
+              <div
+                className="w-full flex items-center gap-3 p-[18px]"
+                style={{
+                  backgroundColor: card,
+                  borderRadius: OFFSET_POPPY.radii.card,
+                }}
+              >
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: cyan, color: ink }}
+                >
+                  <Check className="w-5 h-5" strokeWidth={2.6} />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[16px] font-bold truncate">Thiết lập thành công!</div>
+                  <div className="text-[12.5px] truncate" style={{ color: secondary }}>
+                    RadeKey đã là bàn phím hệ thống của bạn
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSetupStep2}
+                className="w-full flex items-center justify-between gap-3 p-[18px] text-left transition-transform active:scale-[0.99]"
+                style={{
+                  backgroundColor: card,
+                  borderRadius: OFFSET_POPPY.radii.card,
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <RadeKeyLogo size={32} className="shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[16px] font-semibold truncate">RadeKey</div>
+                    <div className="text-[12.5px] truncate" style={{ color: secondary }}>
+                      {systemEnabled
+                        ? 'Chạm để chọn bàn phím hệ thống'
+                        : 'Cần bật RadeKey ở Bước 1 trước'}
                     </div>
-
-                    <span
-                      aria-hidden="true"
-                      className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors"
-                      style={{
-                        backgroundColor: active ? ink : 'transparent',
-                        border: active ? `2px solid ${ink}` : `2px solid ${OFFSET_POPPY.colors.tickOff}`,
-                        color: OFFSET_POPPY.colors.onInk,
-                      }}
-                    >
-                      {active && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-5 h-5 shrink-0" style={{ color: secondary }} />
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={onComplete}
-              disabled={selectedIme !== 'radekey'}
-              className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-opacity disabled:opacity-35 active:scale-[0.985]"
+              onClick={isDefaultKeyboard ? onComplete : handleSetupStep2}
+              className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.985]"
               style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
             >
-              Vào ứng dụng RadeKey
+              {isDefaultKeyboard ? 'Vào ứng dụng RadeKey' : 'Thiết lập'}
               <ArrowRight className="w-4 h-4" strokeWidth={2.4} />
             </button>
 
-            <button
-              type="button"
-              onClick={onComplete}
-              className="h-9 text-[13px] font-medium hover:opacity-75 transition-opacity"
-              style={{ color: secondary }}
-            >
-              Để sau, vào app ngay
-            </button>
+            {!showSuccess && (
+              <button
+                type="button"
+                onClick={onComplete}
+                className="h-9 text-[13px] font-medium hover:opacity-75 transition-opacity"
+                style={{ color: secondary }}
+              >
+                Để sau, vào app ngay
+              </button>
+            )}
           </>
         )}
       </div>
-
-      {/* Simulated Android system permission dialog in Offset Poppy style */}
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[4px]">
-          <div
-            className="w-full max-w-[340px] p-6"
-            style={{
-              backgroundColor: card,
-              borderRadius: OFFSET_POPPY.radii.card,
-            }}
-          >
-            <div className="flex items-center gap-2.5 mb-2.5">
-              <ShieldCheck className="w-5 h-5 shrink-0" style={{ color: ink }} />
-              <h3 className="text-[17px] font-semibold">Bật RadeKey?</h3>
-            </div>
-            <p className="text-[14px] leading-relaxed mb-6" style={{ color: secondary }}>
-              Mô phỏng hộp thoại hệ thống Android: cho phép RadeKey hoạt động làm bàn phím trên màn hình. Mọi dữ liệu gõ đều lưu cục bộ trên máy.
-            </p>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                className="h-11 px-5 rounded-full text-[15px] font-semibold"
-                style={{ backgroundColor: canvas, color: ink }}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={confirmEnableRadeKey}
-                className="h-11 px-5 rounded-full text-[15px] font-semibold"
-                style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
-              >
-                Kích hoạt
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

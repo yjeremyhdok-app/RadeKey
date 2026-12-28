@@ -475,9 +475,9 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
 
   const panelHeight = useMemo(() => {
     const rows = settings.showNumberRow ? 5 : 4;
-    const edeBonus = settings.inputMode === 'ede' ? 38 : 0;
+    const edeBonus = settings.inputMode === 'ede' && settings.showEdeQuickBar ? 38 : 0;
     return rows * (keyHeight + 7) + edeBonus + 52;
-  }, [keyHeight, settings.inputMode, settings.showNumberRow]);
+  }, [keyHeight, settings.inputMode, settings.showEdeQuickBar, settings.showNumberRow]);
 
   const keyRadius =
     settings.keyStyle === 'iphone'
@@ -776,7 +776,7 @@ export const AndroidKeyboard: React.FC<AndroidKeyboardProps> = ({
       )}
 
       {/* Êđê quick special char strip */}
-      {layer === 'alpha' && settings.inputMode === 'ede' && (
+      {layer === 'alpha' && settings.inputMode === 'ede' && settings.showEdeQuickBar && (
         <div className="flex items-center gap-1 overflow-x-auto kb-scrollbar pb-0.5">
           {EDE_QUICK_CHARS.map((ch) => (
             <button

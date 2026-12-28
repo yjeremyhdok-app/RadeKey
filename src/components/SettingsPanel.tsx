@@ -16,6 +16,8 @@ interface SettingsPanelProps {
   systemEnabled?: boolean;
   isDefaultKeyboard?: boolean;
   onReplayOnboarding?: () => void;
+  onEnableSystemSettings?: () => void;
+  onSetDefaultKeyboard?: () => void;
   onGoToTest?: () => void;
 }
 
@@ -153,6 +155,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   systemEnabled,
   isDefaultKeyboard,
   onReplayOnboarding,
+  onEnableSystemSettings,
+  onSetDefaultKeyboard,
   onGoToTest,
 }) => {
   const showSettings = section === 'all' || section === 'settings';
@@ -161,30 +165,61 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   return (
     <div className="flex flex-col gap-3.5">
       {/* System setup card */}
-      {section === 'settings' && onReplayOnboarding && (
-        <button
-          type="button"
-          onClick={onReplayOnboarding}
-          className="w-full p-[18px] flex items-center justify-between gap-4 text-left transition-transform active:scale-[0.99]"
+      {section === 'settings' && (onEnableSystemSettings || onSetDefaultKeyboard || onReplayOnboarding) && (
+        <div
+          className="px-[18px] py-2 divide-y"
           style={{ backgroundColor: card, borderRadius: OFFSET_POPPY.radii.card }}
         >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <span
-              aria-hidden="true"
-              className="w-[22px] h-[22px] rounded-full shrink-0"
-              style={{ backgroundColor: systemEnabled && isDefaultKeyboard ? cyan : tickOff }}
-            />
-            <div className="min-w-0">
-              <div className="text-[16px] font-semibold">Bàn phím hệ thống</div>
-              <div className="text-[13px] mt-0.5 truncate" style={{ color: secondary }}>
-                <span>{systemEnabled ? 'Đã kích hoạt' : 'Chưa kích hoạt'}</span>
-                <span aria-hidden="true"> · </span>
-                <span>{isDefaultKeyboard ? 'Bàn phím cơ sở' : 'Chưa mặc định'}</span>
+          <button
+            type="button"
+            onClick={onEnableSystemSettings ?? onReplayOnboarding}
+            className="w-full min-h-[58px] py-2.5 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-75"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className="w-[22px] h-[22px] rounded-full shrink-0"
+                style={{ backgroundColor: systemEnabled ? cyan : tickOff }}
+              />
+              <div className="min-w-0">
+                <div className="text-[16px] font-medium leading-tight truncate">
+                  Đặt thành bàn phím hệ thống
+                </div>
+                <div className="text-[12.5px] leading-snug mt-0.5 truncate" style={{ color: secondary }}>
+                  {systemEnabled ? 'Đã kích hoạt trong hệ thống' : 'Chưa kích hoạt'}
+                </div>
               </div>
             </div>
-          </div>
-          <ChevronRight className="w-5 h-5 shrink-0" style={{ color: secondary }} />
-        </button>
+            <ChevronRight className="w-5 h-5 shrink-0" style={{ color: secondary }} />
+          </button>
+
+          <button
+            type="button"
+            onClick={onSetDefaultKeyboard ?? onReplayOnboarding}
+            className="w-full min-h-[58px] py-2.5 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-75"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className="w-[22px] h-[22px] rounded-full shrink-0"
+                style={{ backgroundColor: isDefaultKeyboard ? magenta : tickOff }}
+              />
+              <div className="min-w-0">
+                <div className="text-[16px] font-medium leading-tight truncate">
+                  Đặt thành bàn phím cơ sở
+                </div>
+                <div className="text-[12.5px] leading-snug mt-0.5 truncate" style={{ color: secondary }}>
+                  {isDefaultKeyboard
+                    ? 'Đang dùng làm bàn phím mặc định'
+                    : systemEnabled
+                      ? 'Chạm để chọn làm mặc định'
+                      : 'Cần bật bàn phím hệ thống trước'}
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 shrink-0" style={{ color: secondary }} />
+          </button>
+        </div>
       )}
 
       {/* Themes view */}
@@ -325,6 +360,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               description="Luôn hiển thị hàng 1–0 phía trên Q–P"
               checked={settings.showNumberRow}
               onToggle={() => onChange({ showNumberRow: !settings.showNumberRow })}
+            />
+            <SettingRow
+              dotColor={yellow}
+              label="Thanh ký tự Êđê"
+              description="Hiện hàng phím ƀ, č, đ, ñ, ă... phía trên"
+              checked={settings.showEdeQuickBar}
+              onToggle={() => onChange({ showEdeQuickBar: !settings.showEdeQuickBar })}
             />
             <SettingRow
               dotColor={magenta}

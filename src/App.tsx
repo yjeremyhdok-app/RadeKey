@@ -48,6 +48,7 @@ const DEFAULT_SETTINGS: KeyboardSettings = {
   theme: 'light',
   keyStyle: 'hybrid',
   showNumberRow: false,
+  showEdeQuickBar: true,
   showKeyBorders: true,
   showKeyPopup: true,
   soundPreset: 'soft',
@@ -575,7 +576,7 @@ export default function App() {
           setOnboardingActive(false);
           setOnboardingStartStep('splash');
           setActiveTab('test');
-          showToast('Đã sẵn sàng dùng RadeKey');
+          showToast(setup.isDefaultKeyboard ? 'Thiết lập thành công!' : 'Đã sẵn sàng dùng RadeKey');
         }}
       />
     );
@@ -660,6 +661,14 @@ export default function App() {
               isDefaultKeyboard={setup.isDefaultKeyboard}
               onReplayOnboarding={() => {
                 setOnboardingStartStep('welcome');
+                setOnboardingActive(true);
+              }}
+              onEnableSystemSettings={() => {
+                setOnboardingStartStep('enable-system');
+                setOnboardingActive(true);
+              }}
+              onSetDefaultKeyboard={() => {
+                setOnboardingStartStep(setup.systemEnabled ? 'set-default' : 'enable-system');
                 setOnboardingActive(true);
               }}
               onChange={updateSettings}

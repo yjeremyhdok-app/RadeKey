@@ -90,6 +90,7 @@ object ImeSystemHelper {
         .put("theme", s.theme.wireId)
         .put("keyStyle", s.keyStyle.wireId)
         .put("showNumberRow", s.showNumberRow)
+        .put("showEdeQuickBar", s.showEdeQuickBar)
         .put("showKeyBorders", s.showKeyBorders)
         .put("showKeyPopup", s.showKeyPopup)
         .put("soundPreset", s.soundPreset.wireId)
@@ -111,6 +112,7 @@ object ImeSystemHelper {
                 theme = KeyboardThemeId.fromWireId(o.optString("theme", "light")),
                 keyStyle = KeyVisualStyle.fromWireId(o.optString("keyStyle", "hybrid")),
                 showNumberRow = o.optBoolean("showNumberRow", false),
+                showEdeQuickBar = o.optBoolean("showEdeQuickBar", true),
                 showKeyBorders = o.optBoolean("showKeyBorders", true),
                 showKeyPopup = o.optBoolean("showKeyPopup", true),
                 soundPreset = SoundPreset.fromWireId(o.optString("soundPreset", "soft")),

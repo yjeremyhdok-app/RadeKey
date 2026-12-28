@@ -127,6 +127,7 @@ data class KeyboardSettings(
     val theme: KeyboardThemeId = KeyboardThemeId.LIGHT,
     val keyStyle: KeyVisualStyle = KeyVisualStyle.HYBRID,
     val showNumberRow: Boolean = false,
+    val showEdeQuickBar: Boolean = true,
     val showKeyBorders: Boolean = true,
     val showKeyPopup: Boolean = true,
     val soundPreset: SoundPreset = SoundPreset.SOFT,

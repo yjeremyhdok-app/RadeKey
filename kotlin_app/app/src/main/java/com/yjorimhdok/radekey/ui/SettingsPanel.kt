@@ -65,59 +65,122 @@ fun SettingsPanel(
     onChange: (KeyboardSettings) -> Unit,
     onReset: () -> Unit,
     onReplayOnboarding: (() -> Unit)? = null,
+    onEnableSystemSettings: (() -> Unit)? = null,
+    onSetDefaultKeyboard: (() -> Unit)? = null,
     onGoToTest: (() -> Unit)? = null
 ) {
     val showSettings = section == "all" || section == "settings"
     val showThemes = section == "all" || section == "themes"
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // System setup card
-        if (section == "settings" && onReplayOnboarding != null) {
-            Row(
+        // System setup card: enable as system keyboard + set as default keyboard
+        if (section == "settings" && (onEnableSystemSettings != null || onSetDefaultKeyboard != null || onReplayOnboarding != null)) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
                     .background(OffsetPoppy.Colors.card)
-                    .clickable { onReplayOnboarding() }
-                    .padding(OffsetPoppy.Spacing.cardPadding),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = OffsetPoppy.Spacing.cardPadding, vertical = 8.dp)
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 58.dp)
+                        .clickable { (onEnableSystemSettings ?: onReplayOnboarding)?.invoke() }
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (systemEnabled && isDefaultKeyboard) OffsetPoppy.Colors.cyan
-                                else OffsetPoppy.Colors.tickOff
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(if (systemEnabled) OffsetPoppy.Colors.cyan else OffsetPoppy.Colors.tickOff)
+                        )
+                        Column {
+                            Text(
+                                text = "Đặt thành bàn phím hệ thống",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = OffsetPoppy.Colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                    )
-                    Column {
-                        Text(
-                            text = "Bàn phím hệ thống",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OffsetPoppy.Colors.ink
-                        )
-                        Text(
-                            text = "${if (systemEnabled) "Đã kích hoạt" else "Chưa kích hoạt"} · ${if (isDefaultKeyboard) "Bàn phím cơ sở" else "Chưa mặc định"}",
-                            fontSize = 13.sp,
-                            color = OffsetPoppy.Colors.secondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                            Text(
+                                text = if (systemEnabled) "Đã kích hoạt trong hệ thống" else "Chưa kích hoạt",
+                                fontSize = 12.5.sp,
+                                color = OffsetPoppy.Colors.secondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = OffsetPoppy.Colors.secondary
+                    )
                 }
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = OffsetPoppy.Colors.secondary
-                )
+
+                HorizontalDivider(color = OffsetPoppy.Colors.canvas)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 58.dp)
+                        .clickable { (onSetDefaultKeyboard ?: onReplayOnboarding)?.invoke() }
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(if (isDefaultKeyboard) OffsetPoppy.Colors.magenta else OffsetPoppy.Colors.tickOff)
+                        )
+                        Column {
+                            Text(
+                                text = "Đặt thành bàn phím cơ sở",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = OffsetPoppy.Colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = when {
+                                    isDefaultKeyboard -> "Đang dùng làm bàn phím mặc định"
+                                    systemEnabled -> "Chạm để chọn làm mặc định"
+                                    else -> "Cần bật bàn phím hệ thống trước"
+                                },
+                                fontSize = 12.5.sp,
+                                color = OffsetPoppy.Colors.secondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = OffsetPoppy.Colors.secondary
+                    )
+                }
             }
         }
 
@@ -297,6 +360,13 @@ fun SettingsPanel(
                     description = "Luôn hiển thị hàng 1–0 phía trên Q–P",
                     checked = settings.showNumberRow
                 ) { onChange(settings.copy(showNumberRow = !settings.showNumberRow)) }
+                HorizontalDivider(color = OffsetPoppy.Colors.canvas)
+                SettingToggleRow(
+                    dotColor = OffsetPoppy.Colors.yellow,
+                    label = "Thanh ký tự Êđê",
+                    description = "Hiện hàng phím ƀ, č, đ, ñ, ă... phía trên",
+                    checked = settings.showEdeQuickBar
+                ) { onChange(settings.copy(showEdeQuickBar = !settings.showEdeQuickBar)) }
                 HorizontalDivider(color = OffsetPoppy.Colors.canvas)
                 SettingToggleRow(
                     dotColor = OffsetPoppy.Colors.magenta,
