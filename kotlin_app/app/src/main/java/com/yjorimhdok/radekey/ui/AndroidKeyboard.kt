@@ -4,8 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,15 +44,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -132,7 +142,15 @@ fun AndroidKeyboard(
     var lastShiftTapMs by remember { mutableLongStateOf(0L) }
     var spaceSliding by remember { mutableStateOf(false) }
     var spaceDragAccum by remember { mutableStateOf(0f) }
+    var backspacePressed by remember { mutableStateOf(false) }
     var longPressOptions by remember { mutableStateOf<List<String>?>(null) }
+    val scope = rememberCoroutineScope()
+    val latestOnBackspace by rememberUpdatedState(onBackspace)
+    val latestOnDeleteWord by rememberUpdatedState(onDeleteWord)
+    val latestOnKeyChar by rememberUpdatedState(onKeyChar)
+    val latestOnSpace by rememberUpdatedState(onSpace)
+    val latestOnMoveCaret by rememberUpdatedState(onMoveCaret)
+    val latestOnEnter by rememberUpdatedState(onEnter)
 
     val keyHeight = settings.heightPreset.keyHeightDp.dp
     val isUpper = shiftState != ShiftState.OFF
@@ -146,7 +164,7 @@ fun AndroidKeyboard(
     val panelHeightDp: Dp = remember(settings.heightPreset, settings.inputMode, settings.showNumberRow, settings.showEdeQuickBar) {
         val rows = if (settings.showNumberRow) 5 else 4
         val edeBonus = if (settings.inputMode == InputMode.EDE && settings.showEdeQuickBar) 38 else 0
-        (rows * (settings.heightPreset.keyHeightDp + 7) + edeBonus + 52).dp
+        (rows * (settings.heightPreset.keyHeightDp + 9) + edeBonus + 56).dp
     }
 
     fun displayChar(ch: String): String =
@@ -322,27 +340,28 @@ fun AndroidKeyboard(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 5.dp, vertical = 7.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                            .padding(horizontal = 3.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         // Êđê quick special char strip
                         if (layer == KeyboardLayer.ALPHA && settings.inputMode == InputMode.EDE && settings.showEdeQuickBar) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .padding(horizontal = 3.dp, vertical = 4.dp)
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 TypingEngine.EDE_QUICK_CHARS.forEach { ch ->
                                     val shown = if (isUpper) ch.uppercase() else ch
                                     Box(
                                         modifier = Modifier
-                                            .height(32.dp)
+                                            .height(34.dp)
                                             .clip(RoundedCornerShape(7.dp))
                                             .background(theme.keyBg)
                                             .border(1.dp, theme.keyBorder, RoundedCornerShape(7.dp))
-                                            .clickable { onKeyChar(shown) }
-                                            .padding(horizontal = 9.dp),
+                                            .clickable { latestOnKeyChar(shown) }
+                                            .padding(horizontal = 10.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(shown, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = theme.keyText)
@@ -351,21 +370,19 @@ fun AndroidKeyboard(
                             }
                         }
 
-                        // Optional number row
+                        // Optional number row (zero dead gaps between keys)
                         if (layer == KeyboardLayer.ALPHA && settings.showNumberRow) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
                                 NUM_ROW.forEach { num ->
                                     KeyButton(
                                         label = num,
                                         theme = theme,
                                         keyRadius = keyRadius,
                                         showBorder = showBorder,
-                                        height = (settings.heightPreset.keyHeightDp - 10).coerceAtLeast(32).dp,
+                                        showPopup = settings.showKeyPopup,
+                                        height = (settings.heightPreset.keyHeightDp - 8).coerceAtLeast(34).dp,
                                         modifier = Modifier.weight(1f),
-                                        onTap = { onKeyChar(num) },
+                                        onTap = { latestOnKeyChar(num) },
                                         onLongPress = {
                                             val alts = getAlternates(num)
                                             if (alts.isNotEmpty()) longPressOptions = alts
@@ -375,16 +392,13 @@ fun AndroidKeyboard(
                             }
                         }
 
-                        // Row 1
+                        // Row 1 (zero dead gaps — visual gap is padding inside each touch box)
                         val r1 = when (layer) {
                             KeyboardLayer.ALPHA -> ROW_1
                             KeyboardLayer.SYMBOLS_1 -> SYM1_ROW_1
                             KeyboardLayer.SYMBOLS_2 -> SYM2_ROW_1
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
                             r1.forEach { k ->
                                 val edeAlt = if (settings.inputMode == InputMode.EDE && k in setOf("b", "c", "d", "n")) {
                                     when (k) { "b" -> "ƀ"; "c" -> "č"; "d" -> "đ"; else -> "ñ" }
@@ -395,9 +409,10 @@ fun AndroidKeyboard(
                                     theme = theme,
                                     keyRadius = keyRadius,
                                     showBorder = showBorder,
+                                    showPopup = settings.showKeyPopup,
                                     height = keyHeight,
                                     modifier = Modifier.weight(1f),
-                                    onTap = { onKeyChar(displayChar(k)) },
+                                    onTap = { latestOnKeyChar(displayChar(k)) },
                                     onLongPress = {
                                         val alts = getAlternates(k)
                                         if (alts.isNotEmpty()) longPressOptions = alts
@@ -415,8 +430,7 @@ fun AndroidKeyboard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = if (layer == KeyboardLayer.ALPHA) 14.dp else 0.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                .padding(horizontal = if (layer == KeyboardLayer.ALPHA) 10.dp else 0.dp)
                         ) {
                             r2.forEach { k ->
                                 val edeAlt = if (settings.inputMode == InputMode.EDE && k in setOf("b", "c", "d", "n")) {
@@ -428,9 +442,10 @@ fun AndroidKeyboard(
                                     theme = theme,
                                     keyRadius = keyRadius,
                                     showBorder = showBorder,
+                                    showPopup = settings.showKeyPopup,
                                     height = keyHeight,
                                     modifier = Modifier.weight(1f),
-                                    onTap = { onKeyChar(displayChar(k)) },
+                                    onTap = { latestOnKeyChar(displayChar(k)) },
                                     onLongPress = {
                                         val alts = getAlternates(k)
                                         if (alts.isNotEmpty()) longPressOptions = alts
@@ -445,10 +460,7 @@ fun AndroidKeyboard(
                             KeyboardLayer.SYMBOLS_1 -> SYM1_ROW_3
                             KeyboardLayer.SYMBOLS_2 -> SYM2_ROW_3
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
                             if (layer == KeyboardLayer.ALPHA) {
                                 val shiftBg = when (shiftState) {
                                     ShiftState.CAPS -> theme.accentBg
@@ -458,21 +470,23 @@ fun AndroidKeyboard(
                                 val shiftFg = if (shiftState == ShiftState.CAPS) theme.accentText else theme.fnKeyText
                                 Box(
                                     modifier = Modifier
-                                        .weight(1.35f)
-                                        .height(keyHeight)
+                                        .weight(1.18f)
+                                        .height(keyHeight + 9.dp)
+                                        .padding(horizontal = 3.dp, vertical = 4.5.dp)
                                         .clip(RoundedCornerShape(keyRadius))
                                         .background(shiftBg)
                                         .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
                                         .clickable { handleShiftTap() },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.ArrowUpward, "Phím hoa / Caps Lock", tint = shiftFg, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.ArrowUpward, "Phím hoa / Caps Lock", tint = shiftFg, modifier = Modifier.size(18.dp))
                                 }
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .weight(1.35f)
-                                        .height(keyHeight)
+                                        .weight(1.18f)
+                                        .height(keyHeight + 9.dp)
+                                        .padding(horizontal = 3.dp, vertical = 4.5.dp)
                                         .clip(RoundedCornerShape(keyRadius))
                                         .background(theme.fnKeyBg)
                                         .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
@@ -483,7 +497,7 @@ fun AndroidKeyboard(
                                 ) {
                                     Text(
                                         text = if (layer == KeyboardLayer.SYMBOLS_1) "=\\<" else "?123",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = theme.fnKeyText
                                     )
@@ -500,9 +514,10 @@ fun AndroidKeyboard(
                                     theme = theme,
                                     keyRadius = keyRadius,
                                     showBorder = showBorder,
+                                    showPopup = settings.showKeyPopup,
                                     height = keyHeight,
                                     modifier = Modifier.weight(1f),
-                                    onTap = { onKeyChar(displayChar(k)) },
+                                    onTap = { latestOnKeyChar(displayChar(k)) },
                                     onLongPress = {
                                         val alts = getAlternates(k)
                                         if (alts.isNotEmpty()) longPressOptions = alts
@@ -510,55 +525,70 @@ fun AndroidKeyboard(
                                 )
                             }
 
-                            // Backspace with swipe-left to delete word
+                            // Backspace: fires immediately on down, repeats when held, swipe left deletes word
                             Box(
                                 modifier = Modifier
-                                    .weight(1.35f)
-                                    .height(keyHeight)
-                                    .clip(RoundedCornerShape(keyRadius))
-                                    .background(theme.fnKeyBg)
-                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
+                                    .weight(1.18f)
+                                    .height(keyHeight + 9.dp)
                                     .pointerInput(Unit) {
-                                        detectTapGestures(onTap = { onBackspace() })
-                                    }
-                                    .pointerInput(Unit) {
-                                        var swiped = false
-                                        var total = 0f
-                                        detectHorizontalDragGestures(
-                                            onDragStart = { swiped = false; total = 0f },
-                                            onHorizontalDrag = { _, dragAmount ->
-                                                total += dragAmount
-                                                if (!swiped && total < -28f) {
-                                                    swiped = true
-                                                    onDeleteWord()
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            backspacePressed = true
+                                            val startX = down.position.x
+                                            var deletedWord = false
+                                            latestOnBackspace()
+                                            val repeatJob: Job = scope.launch {
+                                                delay(340L)
+                                                while (!deletedWord) {
+                                                    latestOnBackspace()
+                                                    delay(55L)
                                                 }
                                             }
-                                        )
-                                    },
+                                            try {
+                                                while (true) {
+                                                    val ev = awaitPointerEvent()
+                                                    val change = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                                    if (!deletedWord && change.position.x - startX < -30f) {
+                                                        deletedWord = true
+                                                        repeatJob.cancel()
+                                                        latestOnDeleteWord()
+                                                    }
+                                                    if (change.changedToUp() || !change.pressed) break
+                                                }
+                                            } finally {
+                                                repeatJob.cancel()
+                                                backspacePressed = false
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 3.dp, vertical = 4.5.dp)
+                                    .scale(if (backspacePressed) 0.94f else 1f)
+                                    .clip(RoundedCornerShape(keyRadius))
+                                    .background(if (backspacePressed) theme.fnKeyActiveBg else theme.fnKeyBg)
+                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.Backspace, "Xóa ký tự", tint = theme.fnKeyText, modifier = Modifier.size(19.dp))
+                                Icon(Icons.AutoMirrored.Filled.Backspace, "Xóa ký tự", tint = theme.fnKeyText, modifier = Modifier.size(17.dp))
                             }
                         }
 
-                        // Row 4 (Android bottom row)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
+                        // Row 4 (Android bottom row — compact non-letter keys, squared spacebar, zero dead gaps)
+                        val row4Height = (settings.heightPreset.keyHeightDp - 2).coerceAtLeast(38).dp
+                        Row(modifier = Modifier.fillMaxWidth()) {
                             Box(
                                 modifier = Modifier
-                                    .weight(1.25f)
-                                    .height(keyHeight)
-                                    .clip(CircleShape)
+                                    .weight(1.08f)
+                                    .height(row4Height + 9.dp)
+                                    .padding(horizontal = 3.dp, vertical = 4.5.dp)
+                                    .clip(RoundedCornerShape(keyRadius))
                                     .background(theme.fnKeyBg)
-                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, CircleShape) else Modifier)
+                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
                                     .clickable { layer = if (layer == KeyboardLayer.ALPHA) KeyboardLayer.SYMBOLS_1 else KeyboardLayer.ALPHA },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = if (layer == KeyboardLayer.ALPHA) "?123" else "ABC",
-                                    fontSize = 13.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = theme.fnKeyText
                                 )
@@ -566,31 +596,33 @@ fun AndroidKeyboard(
 
                             Box(
                                 modifier = Modifier
-                                    .weight(0.95f)
-                                    .height(keyHeight)
+                                    .weight(0.82f)
+                                    .height(row4Height + 9.dp)
+                                    .padding(horizontal = 3.dp, vertical = 4.5.dp)
                                     .clip(RoundedCornerShape(keyRadius))
                                     .background(if (panel == KeyboardPanel.EMOJI) theme.suggestionActiveBg else theme.fnKeyBg)
                                     .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
                                     .clickable { panel = if (panel == KeyboardPanel.EMOJI) KeyboardPanel.KEYS else KeyboardPanel.EMOJI },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.EmojiEmotions, "Emoji", tint = theme.fnKeyText, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.EmojiEmotions, "Emoji", tint = theme.fnKeyText, modifier = Modifier.size(16.dp))
                             }
 
                             Box(
                                 modifier = Modifier
-                                    .weight(0.95f)
-                                    .height(keyHeight)
+                                    .weight(0.82f)
+                                    .height(row4Height + 9.dp)
+                                    .padding(horizontal = 3.dp, vertical = 4.5.dp)
                                     .clip(RoundedCornerShape(keyRadius))
                                     .background(theme.fnKeyBg)
                                     .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
                                     .clickable { onCycleInputMode() },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.Language, "Chuyển ngôn ngữ", tint = theme.fnKeyText, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Language, "Chuyển ngôn ngữ", tint = theme.fnKeyText, modifier = Modifier.size(16.dp))
                             }
 
-                            // Spacebar with CMY mode dot & horizontal cursor slide
+                            // Spacebar: instant tap & forgiving horizontal cursor slide (rounded-square)
                             val modeDotColor = when (settings.inputMode) {
                                 InputMode.EDE -> OffsetPoppy.Colors.cyan
                                 InputMode.EN -> OffsetPoppy.Colors.yellow
@@ -598,34 +630,39 @@ fun AndroidKeyboard(
                             }
                             Row(
                                 modifier = Modifier
-                                    .weight(3.8f)
-                                    .height(keyHeight)
-                                    .clip(CircleShape)
-                                    .background(if (spaceSliding) theme.suggestionActiveBg else theme.spaceBg)
-                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, CircleShape) else Modifier)
+                                    .weight(4.4f)
+                                    .height(row4Height + 9.dp)
                                     .pointerInput(Unit) {
-                                        detectTapGestures(onTap = { onSpace() })
-                                    }
-                                    .pointerInput(Unit) {
-                                        detectHorizontalDragGestures(
-                                            onDragStart = {
-                                                spaceDragAccum = 0f
-                                                spaceSliding = false
-                                            },
-                                            onDragEnd = { spaceSliding = false },
-                                            onDragCancel = { spaceSliding = false },
-                                            onHorizontalDrag = { _, dragAmount ->
-                                                spaceDragAccum += dragAmount
-                                                val stepPx = 24f
-                                                if (abs(spaceDragAccum) >= stepPx) {
-                                                    val steps = (spaceDragAccum / stepPx).toInt()
-                                                    spaceDragAccum -= steps * stepPx
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            var lastX = down.position.x
+                                            var moved = false
+                                            var accum = 0f
+                                            while (true) {
+                                                val ev = awaitPointerEvent()
+                                                val change = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                                val dx = change.position.x - lastX
+                                                lastX = change.position.x
+                                                accum += dx
+                                                if (!moved && abs(accum) > 22f) {
+                                                    moved = true
                                                     spaceSliding = true
-                                                    onMoveCaret(steps, false)
                                                 }
+                                                if (moved && abs(accum) >= 24f) {
+                                                    val steps = (accum / 24f).toInt()
+                                                    accum -= steps * 24f
+                                                    latestOnMoveCaret(steps, false)
+                                                }
+                                                if (change.changedToUp() || !change.pressed) break
                                             }
-                                        )
-                                    },
+                                            if (!moved) latestOnSpace()
+                                            spaceSliding = false
+                                        }
+                                    }
+                                    .padding(horizontal = 3.dp, vertical = 4.5.dp)
+                                    .clip(RoundedCornerShape(keyRadius))
+                                    .background(if (spaceSliding) theme.suggestionActiveBg else theme.spaceBg)
+                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -633,7 +670,7 @@ fun AndroidKeyboard(
                                     Box(
                                         modifier = Modifier
                                             .padding(end = 6.dp)
-                                            .size(7.dp)
+                                            .size(6.dp)
                                             .clip(CircleShape)
                                             .background(modeDotColor)
                                     )
@@ -641,7 +678,7 @@ fun AndroidKeyboard(
                                 Text(
                                     text = if (spaceSliding) "◀ Di chuyển con trỏ ▶"
                                     else INPUT_MODE_META[settings.inputMode]?.spaceLabel ?: "",
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = if (spaceSliding) theme.keyText else theme.keyHintText,
                                     maxLines = 1,
@@ -649,50 +686,54 @@ fun AndroidKeyboard(
                                 )
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .weight(0.85f)
-                                    .height(keyHeight)
-                                    .clip(RoundedCornerShape(keyRadius))
-                                    .background(theme.fnKeyBg)
-                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
-                                    .clickable { onKeyChar(if (layer == KeyboardLayer.ALPHA) "," else "<") },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(if (layer == KeyboardLayer.ALPHA) "," else "<", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = theme.fnKeyText)
-                            }
+                            KeyButton(
+                                label = if (layer == KeyboardLayer.ALPHA) "," else "<",
+                                theme = theme,
+                                keyRadius = keyRadius,
+                                showBorder = showBorder,
+                                showPopup = false,
+                                isFnStyle = true,
+                                fontSizeSp = 15f,
+                                height = row4Height,
+                                modifier = Modifier.weight(0.72f),
+                                onTap = { latestOnKeyChar(if (layer == KeyboardLayer.ALPHA) "," else "<") },
+                                onLongPress = {}
+                            )
+
+                            KeyButton(
+                                label = ".",
+                                theme = theme,
+                                keyRadius = keyRadius,
+                                showBorder = showBorder,
+                                showPopup = false,
+                                isFnStyle = true,
+                                fontSizeSp = 15f,
+                                height = row4Height,
+                                modifier = Modifier.weight(0.78f),
+                                onTap = { latestOnKeyChar(".") },
+                                onLongPress = {
+                                    val alts = TypingEngine.LONG_PRESS_MAP["."]
+                                    if (!alts.isNullOrEmpty()) longPressOptions = alts
+                                }
+                            )
 
                             Box(
                                 modifier = Modifier
-                                    .weight(0.95f)
-                                    .height(keyHeight)
+                                    .weight(1.25f)
+                                    .height(row4Height + 9.dp)
+                                    .padding(horizontal = 3.dp, vertical = 4.5.dp)
                                     .clip(RoundedCornerShape(keyRadius))
-                                    .background(theme.fnKeyBg)
-                                    .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
+                                    .background(theme.accentBg)
                                     .pointerInput(Unit) {
-                                        detectTapGestures(
-                                            onTap = { onKeyChar(".") },
-                                            onLongPress = {
-                                                val alts = TypingEngine.LONG_PRESS_MAP["."]
-                                                if (!alts.isNullOrEmpty()) longPressOptions = alts
-                                            }
-                                        )
+                                        awaitEachGesture {
+                                            awaitFirstDown(requireUnconsumed = false)
+                                            waitForUpOrCancellation()
+                                            latestOnEnter()
+                                        }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(".", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = theme.fnKeyText)
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1.5f)
-                                    .height(keyHeight)
-                                    .clip(CircleShape)
-                                    .background(theme.accentBg)
-                                    .clickable { onEnter() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardReturn, "Xuống dòng", tint = theme.accentText, modifier = Modifier.size(19.dp))
+                                Icon(Icons.AutoMirrored.Filled.KeyboardReturn, "Xuống dòng", tint = theme.accentText, modifier = Modifier.size(17.dp))
                             }
                         }
                     }
@@ -751,24 +792,60 @@ private fun KeyButton(
     theme: KeyboardThemeTokens,
     keyRadius: Dp,
     showBorder: Boolean,
+    showPopup: Boolean,
     height: Dp,
     modifier: Modifier,
     hint: String? = null,
+    isFnStyle: Boolean = false,
+    fontSizeSp: Float = 19f,
     onTap: () -> Unit,
     onLongPress: () -> Unit
 ) {
+    var pressed by remember { mutableStateOf(false) }
+    val latestOnTap by rememberUpdatedState(onTap)
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
+    val scope = rememberCoroutineScope()
+
     Box(
         modifier = modifier
-            .height(height)
-            .clip(RoundedCornerShape(keyRadius))
-            .background(theme.keyBg)
-            .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
-            .pointerInput(label) {
-                detectTapGestures(
-                    onTap = { onTap() },
-                    onLongPress = { onLongPress() }
-                )
+            .height(height + 9.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    var longPressed = false
+                    val lpJob = scope.launch {
+                        delay(360L)
+                        longPressed = true
+                        latestOnLongPress()
+                    }
+                    try {
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val change = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUp() || !change.pressed) break
+                        }
+                    } finally {
+                        lpJob.cancel()
+                        pressed = false
+                    }
+                    if (!longPressed) {
+                        latestOnTap()
+                    }
+                }
             }
+            .padding(horizontal = 3.dp, vertical = 4.5.dp)
+            .scale(if (pressed) 0.94f else 1f)
+            .clip(RoundedCornerShape(keyRadius))
+            .background(
+                when {
+                    isFnStyle && pressed -> theme.fnKeyActiveBg
+                    isFnStyle -> theme.fnKeyBg
+                    pressed -> theme.keyActiveBg
+                    else -> theme.keyBg
+                }
+            )
+            .then(if (showBorder) Modifier.border(1.dp, theme.keyBorder, RoundedCornerShape(keyRadius)) else Modifier)
     ) {
         if (hint != null) {
             Text(
@@ -783,10 +860,35 @@ private fun KeyButton(
         }
         Text(
             text = label,
-            fontSize = 19.sp,
-            color = theme.keyText,
+            fontSize = fontSizeSp.sp,
+            fontWeight = if (isFnStyle) FontWeight.Medium else FontWeight.Normal,
+            color = if (isFnStyle) theme.fnKeyText else theme.keyText,
             modifier = Modifier.align(Alignment.Center)
         )
+
+        if (pressed && showPopup && !isFnStyle) {
+            Popup(
+                alignment = Alignment.TopCenter,
+                offset = IntOffset(0, -135)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 44.dp, height = 48.dp)
+                        .shadow(6.dp, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(theme.popupBg)
+                        .border(1.dp, theme.keyBorder, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = theme.popupText
+                    )
+                }
+            }
+        }
     }
 }
 

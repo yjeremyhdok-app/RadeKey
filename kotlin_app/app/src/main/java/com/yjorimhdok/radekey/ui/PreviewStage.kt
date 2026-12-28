@@ -52,7 +52,6 @@ fun PreviewStage(
     keyboardOpen: Boolean,
     onValueChange: (TextFieldValue) -> Unit,
     onOpenKeyboard: () -> Unit,
-    onLoadSample: (kind: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = getAppStrings(appLanguage)
@@ -115,46 +114,14 @@ fun PreviewStage(
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (textFieldValue.text.isEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(s.quickInsert, fontSize = 12.sp, color = OffsetPoppy.Colors.secondary)
-                    Text(
-                        text = s.sampleVi,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = OffsetPoppy.Colors.ink,
-                        modifier = Modifier.clickable {
-                            keyboardController?.hide()
-                            onLoadSample("vi")
-                        }
-                    )
-                    Text("·", fontSize = 12.sp, color = OffsetPoppy.Colors.secondary)
-                    Text(
-                        text = s.sampleEde,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = OffsetPoppy.Colors.ink,
-                        modifier = Modifier.clickable {
-                            keyboardController?.hide()
-                            onLoadSample("ede")
-                        }
-                    )
-                }
-            } else {
-                Spacer(Modifier.size(1.dp))
-            }
-
-            if (!keyboardOpen) {
+        if (!keyboardOpen) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(
                     modifier = Modifier
                         .height(36.dp)

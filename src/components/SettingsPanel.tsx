@@ -339,16 +339,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               })}
             </div>
           </div>
-          {onGoToTest && (
-            <button
-              type="button"
-              onClick={onGoToTest}
-              className="w-full h-[56px] rounded-full text-[16px] font-semibold transition-transform active:scale-[0.985]"
-              style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
-            >
-              {s.applyAndTest}
-            </button>
-          )}
         </>
       )}
 

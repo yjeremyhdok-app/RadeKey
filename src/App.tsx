@@ -24,6 +24,7 @@ import { OnboardingFlow, OnboardingStep } from './components/OnboardingFlow';
 import { RadeKeyLogo } from './components/RadeKeyLogo';
 import { ShortcutsCard } from './components/ShortcutsCard';
 import { getAppStrings } from './i18n/appStrings';
+import { SplashScreen } from './components/SplashScreen';
 
 type AppTab = 'settings' | 'themes' | 'shortcuts' | 'test';
 
@@ -31,6 +32,7 @@ const SETTINGS_STORAGE_KEY = 'radekey_android_settings_v1';
 const CLIPBOARD_STORAGE_KEY = 'radekey_android_clipboard_v1';
 const SETUP_STORAGE_KEY = 'radekey_android_setup_v1';
 const SHORTCUTS_STORAGE_KEY = 'radekey_android_shortcuts_v1';
+const MIGRATION_V2_KEY = 'radekey_migration_v2_done';
 
 interface SetupState {
   completed: boolean;
@@ -51,7 +53,7 @@ const DEFAULT_SETTINGS: KeyboardSettings = {
   theme: 'light',
   keyStyle: 'hybrid',
   showNumberRow: false,
-  showEdeQuickBar: true,
+  showEdeQuickBar: false,
   showKeyBorders: true,
   showKeyPopup: true,
   soundPreset: 'soft',
@@ -64,27 +66,63 @@ const DEFAULT_SETTINGS: KeyboardSettings = {
   doubleSpacePeriod: true,
 };
 
-const DEFAULT_CLIPBOARD: ClipboardItem[] = [
-  {
-    id: 'c1',
-    text: 'Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Êđê và tiếng Việt Telex.',
-    pinned: true,
-    createdAt: Date.now() - 100000,
-  },
-  {
-    id: 'c2',
-    text: 'Klei mơak kơ ih — Chúc bạn một ngày thật vui vẻ.',
-    pinned: false,
-    createdAt: Date.now() - 60000,
-  },
-];
+const DEFAULT_CLIPBOARD: ClipboardItem[] = [];
+const DEFAULT_SHORTCUTS: TextShortcut[] = [];
 
-const DEFAULT_SHORTCUTS: TextShortcut[] = [
-  { id: 's1', trigger: 'rk', expansion: 'RadeKey', enabled: true },
-  { id: 's2', trigger: 'bmt', expansion: 'Buôn Ma Thuột', enabled: true },
-  { id: 's3', trigger: 'kmk', expansion: 'Klei mơak kơ ih', enabled: true },
-  { id: 's4', trigger: 'xc', expansion: 'Xin chào bạn', enabled: true },
-];
+const LEGACY_CLIPBOARD_IDS = new Set([
+  'c1::Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Êđê và tiếng Việt Telex.',
+  'c2::Klei mơak kơ ih — Chúc bạn một ngày thật vui vẻ.',
+]);
+
+const LEGACY_SHORTCUT_IDS = new Set([
+  's1::rk::RadeKey',
+  's2::bmt::Buôn Ma Thuột',
+  's3::kmk::Klei mơak kơ ih',
+  's4::xc::Xin chào bạn',
+]);
+
+function runLegacyMigrationOnce() {
+  try {
+    if (localStorage.getItem(MIGRATION_V2_KEY)) return;
+
+    const rawSettings = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (rawSettings) {
+      const parsed = JSON.parse(rawSettings);
+      if (parsed && typeof parsed === 'object') {
+        parsed.showEdeQuickBar = false;
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(parsed));
+      }
+    }
+
+    const rawClip = localStorage.getItem(CLIPBOARD_STORAGE_KEY);
+    if (rawClip) {
+      const parsed = JSON.parse(rawClip);
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter(
+          (item) => !LEGACY_CLIPBOARD_IDS.has(`${item?.id}::${item?.text}`)
+        );
+        localStorage.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify(filtered));
+      }
+    }
+
+    const rawShortcuts = localStorage.getItem(SHORTCUTS_STORAGE_KEY);
+    if (rawShortcuts) {
+      const parsed = JSON.parse(rawShortcuts);
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter(
+          (item) => !LEGACY_SHORTCUT_IDS.has(`${item?.id}::${item?.trigger}::${item?.expansion}`)
+        );
+        localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(filtered));
+      }
+    }
+
+    localStorage.setItem(MIGRATION_V2_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+runLegacyMigrationOnce();
 
 const ALL_INPUT_MODES: InputMode[] = ['ede', 'vi-telex', 'vi-vni', 'en'];
 
@@ -161,7 +199,7 @@ export default function App() {
   const lastSpaceRef = useRef<number>(0);
   const toastTimerRef = useRef<number | null>(null);
 
-  const { canvas, card, ink, secondary, cyan, magenta, yellow } = OFFSET_POPPY.colors;
+  const { canvas, ink } = OFFSET_POPPY.colors;
   const s = getAppStrings(settings.appLanguage);
 
   useEffect(() => {
@@ -562,61 +600,13 @@ export default function App() {
   // Returning user splash screen (matches OnboardingFlow premium minimalist splash)
   if (returningSplash) {
     return (
-      <div
-        onClick={() => {
+      <SplashScreen
+        subtitle={s.splashSubtitle}
+        onDismiss={() => {
           setReturningSplash(false);
           setOnboardingActive(false);
         }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            setReturningSplash(false);
-            setOnboardingActive(false);
-          }
-        }}
-        className="min-h-screen w-full flex flex-col items-center justify-center select-none cursor-pointer px-6 relative overflow-hidden"
-        style={{ backgroundColor: canvas, color: ink }}
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.72) 0%, rgba(237,239,243,0) 62%)',
-          }}
-        />
-        <div className="relative flex flex-col items-center gap-6 animate-[fadeIn_380ms_ease-out]">
-          <div
-            className="p-2.5 rounded-[34px]"
-            style={{
-              backgroundColor: card,
-              boxShadow: '0 22px 48px -18px rgba(20, 20, 26, 0.22), 0 4px 14px -4px rgba(20, 20, 26, 0.08)',
-            }}
-          >
-            <RadeKeyLogo size={108} className="rounded-[26px]" />
-          </div>
-
-          <div className="text-center space-y-1.5">
-            <h1 className="op-display text-[34px] leading-none tracking-[-0.03em]">RadeKey</h1>
-            <p className="text-[14px] font-medium tracking-[0.01em]" style={{ color: secondary }}>
-              {s.splashSubtitle}
-            </p>
-          </div>
-
-          <div className="flex items-center -space-x-1.5 pt-1" style={{ mixBlendMode: 'multiply' }}>
-            <span className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ backgroundColor: cyan }} />
-            <span
-              className="w-2.5 h-2.5 rounded-full animate-pulse"
-              style={{ backgroundColor: magenta, animationDelay: '180ms' }}
-            />
-            <span
-              className="w-2.5 h-2.5 rounded-full animate-pulse"
-              style={{ backgroundColor: yellow, animationDelay: '360ms' }}
-            />
-          </div>
-        </div>
-      </div>
+      />
     );
   }
 
@@ -804,16 +794,6 @@ export default function App() {
                 }}
                 onPhysicalKeyDown={handlePhysicalKeyDown}
                 onOpenKeyboard={() => setKeyboardOpen(true)}
-                onLoadSample={(kind) => {
-                  const sample =
-                    kind === 'ede'
-                      ? 'Klei mơak kơ aê, amĭ ama. Bĭ ƀăng čơh đưm.'
-                      : 'Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Việt Telex và tiếng Êđê.';
-                  updateSettings({ inputMode: kind === 'ede' ? 'ede' : 'vi-telex' });
-                  setText(sample);
-                  syncCaret(sample.length);
-                  setKeyboardOpen(true);
-                }}
               />
 
               {keyboardOpen && (

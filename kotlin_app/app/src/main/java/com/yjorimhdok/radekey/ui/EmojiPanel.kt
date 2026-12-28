@@ -3,6 +3,9 @@ package com.yjorimhdok.radekey.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,17 +31,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yjorimhdok.radekey.engine.TypingEngine
 import com.yjorimhdok.radekey.ime.ImeSystemHelper
+import com.yjorimhdok.radekey.model.InputMode
 import com.yjorimhdok.radekey.model.KeyboardThemeTokens
 import java.text.Normalizer
 import java.util.Locale
@@ -264,6 +271,20 @@ fun EmojiPanel(
     var recentList by remember { mutableStateOf(ImeSystemHelper.loadRecentEmojis(prefs)) }
     var query by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
+    var useViTelex by remember { mutableStateOf(true) }
+
+    fun appendSearchChar(ch: String) {
+        query = if (useViTelex) {
+            TypingEngine.insertWithInputMode(query, query.length, query.length, ch, InputMode.VI_TELEX).text
+        } else {
+            query + ch
+        }
+    }
+
+    fun backspaceSearch() {
+        if (query.isEmpty()) return
+        query = TypingEngine.splitGraphemes(query).dropLast(1).joinToString("")
+    }
 
     val allEntries = remember {
         val seen = HashSet<String>()
@@ -337,16 +358,16 @@ fun EmojiPanel(
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(theme.keyBg)
                     .then(
-                        if (searchMode) Modifier.border(1.dp, theme.accentBg, CircleShape)
+                        if (searchMode) Modifier.border(1.dp, theme.accentBg, RoundedCornerShape(8.dp))
                         else Modifier
                     )
                     .clickable { searchMode = true }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     Icons.Default.Search,
@@ -362,6 +383,21 @@ fun EmojiPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (useViTelex) theme.accentBg else theme.fnKeyBg)
+                        .clickable { useViTelex = !useViTelex }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (useViTelex) "VI" else "EN",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (useViTelex) theme.accentText else theme.keyHintText
+                    )
+                }
                 if (query.isNotEmpty()) {
                     Icon(
                         Icons.Default.Close,
@@ -437,53 +473,53 @@ fun EmojiPanel(
             }
             HorizontalDivider(color = theme.divider, thickness = 1.dp)
 
-            // Compact inline QWERTY keyboard so emoji search works inside any Android app's IME window
+            // Compact inline QWERTY keyboard with Vietnamese Telex composition
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 5.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.SpaceEvenly
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     MINI_ROW_1.forEach { ch ->
-                        MiniSearchKey(ch, theme, Modifier.weight(1f)) { query += ch }
+                        MiniSearchKey(ch, theme, Modifier.weight(1f)) { appendSearchChar(ch) }
                     }
                 }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     MINI_ROW_2.forEach { ch ->
-                        MiniSearchKey(ch, theme, Modifier.weight(1f)) { query += ch }
+                        MiniSearchKey(ch, theme, Modifier.weight(1f)) { appendSearchChar(ch) }
                     }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     MINI_ROW_3.forEach { ch ->
-                        MiniSearchKey(ch, theme, Modifier.weight(1f)) { query += ch }
+                        MiniSearchKey(ch, theme, Modifier.weight(1f)) { appendSearchChar(ch) }
                     }
                     Box(
                         modifier = Modifier
-                            .weight(1.4f)
+                            .weight(1.25f)
                             .height(34.dp)
                             .clip(RoundedCornerShape(7.dp))
                             .background(theme.fnKeyBg)
-                            .clickable { if (query.isNotEmpty()) query = query.dropLast(1) },
+                            .clickable { backspaceSearch() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.Backspace,
                             contentDescription = "Xóa chữ tìm",
                             tint = theme.fnKeyText,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
@@ -493,37 +529,41 @@ fun EmojiPanel(
                 ) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(0.95f)
                             .height(32.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(7.dp))
                             .background(theme.fnKeyBg)
                             .clickable { searchMode = false },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Ẩn phím", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = theme.fnKeyText)
+                        Text("Ẩn phím", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = theme.fnKeyText)
                     }
                     Box(
                         modifier = Modifier
-                            .weight(2.2f)
+                            .weight(2.4f)
                             .height(32.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(7.dp))
                             .background(theme.spaceBg)
-                            .border(1.dp, theme.keyBorder, CircleShape)
+                            .border(1.dp, theme.keyBorder, RoundedCornerShape(7.dp))
                             .clickable { query += " " },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Dấu cách", fontSize = 11.5.sp, color = theme.keyHintText)
+                        Text(
+                            text = if (useViTelex) "Dấu cách · Tiếng Việt" else "Space · EN",
+                            fontSize = 11.sp,
+                            color = theme.keyHintText
+                        )
                     }
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(0.95f)
                             .height(32.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(7.dp))
                             .background(theme.accentBg)
                             .clickable { searchMode = false },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Xong", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = theme.accentText)
+                        Text("Xong", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = theme.accentText)
                     }
                 }
             }
@@ -621,13 +661,26 @@ private fun MiniSearchKey(
     modifier: Modifier,
     onClick: () -> Unit
 ) {
+    var pressed by remember { mutableStateOf(false) }
+    val latestOnClick by rememberUpdatedState(onClick)
     Box(
         modifier = modifier
-            .height(34.dp)
+            .height(36.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    try {
+                        waitForUpOrCancellation()
+                    } finally {
+                        pressed = false
+                    }
+                    latestOnClick()
+                }
+            }
             .clip(RoundedCornerShape(7.dp))
-            .background(theme.keyBg)
-            .border(1.dp, theme.keyBorder, RoundedCornerShape(7.dp))
-            .clickable { onClick() },
+            .background(if (pressed) theme.keyActiveBg else theme.keyBg)
+            .border(1.dp, theme.keyBorder, RoundedCornerShape(7.dp)),
         contentAlignment = Alignment.Center
     ) {
         Text(label, fontSize = 14.sp, color = theme.keyText)

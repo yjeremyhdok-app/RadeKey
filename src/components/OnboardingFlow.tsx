@@ -4,6 +4,7 @@ import { RadeKeyLogo } from './RadeKeyLogo';
 import { OFFSET_POPPY } from '../theme/offsetPoppy';
 import { AppLanguage } from '../types/keyboard';
 import { getAppStrings } from '../i18n/appStrings';
+import { SplashScreen } from './SplashScreen';
 
 export type OnboardingStep = 'splash' | 'welcome' | 'enable-system' | 'set-default';
 
@@ -65,54 +66,166 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   if (step === 'splash') {
     return (
+      <SplashScreen
+        subtitle={s.splashSubtitle}
+        onDismiss={() => setStep('welcome')}
+      />
+    );
+  }
+
+  if (step === 'welcome') {
+    return (
       <div
-        onClick={() => setStep('welcome')}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') setStep('welcome');
+        className="min-h-screen w-full relative flex flex-col items-center justify-between overflow-hidden px-5 pt-10 pb-9 select-none"
+        style={{
+          background: 'linear-gradient(180deg, #F6F7FA 0%, #ECEFF4 54%, #E6E9F0 100%)',
+          color: ink,
         }}
-        className="min-h-screen w-full flex flex-col items-center justify-center select-none cursor-pointer px-6 relative overflow-hidden"
-        style={{ backgroundColor: canvas, color: ink }}
       >
-        {/* Subtle radial surface vignette for premium minimalist depth (zero extra text) */}
+        {/* Subtle precision dot-matrix texture radiating from center */}
+        <div aria-hidden="true" className="splash-dot-grid pointer-events-none absolute inset-0" />
+
+        {/* Diffused CMY ambient light blooms */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.72) 0%, rgba(237,239,243,0) 62%)',
-          }}
+          className="pointer-events-none absolute w-[340px] h-[340px] rounded-full blur-[82px] opacity-[0.22]"
+          style={{ backgroundColor: cyan, top: '8%', left: 'calc(50% - 220px)' }}
         />
-        <div className="relative flex flex-col items-center gap-6 animate-[fadeIn_380ms_ease-out]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute w-[310px] h-[310px] rounded-full blur-[84px] opacity-[0.17]"
+          style={{ backgroundColor: magenta, bottom: '16%', right: 'calc(50% - 215px)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute w-[230px] h-[230px] rounded-full blur-[74px] opacity-[0.20]"
+          style={{ backgroundColor: yellow, top: '22%', right: 'calc(50% - 175px)' }}
+        />
+
+        {/* Upper optical spacer */}
+        <div className="h-4 shrink-0" aria-hidden="true" />
+
+        {/* Centered architectural hero lockup */}
+        <div className="relative z-10 flex flex-col items-center w-full max-w-[400px] my-auto">
+          {/* Emblem stage: concentric hairline ring, floating registration micro-dots, tilted CMY plates, elevated squircle logo pedestal */}
           <div
-            className="p-2.5 rounded-[34px]"
-            style={{
-              backgroundColor: card,
-              boxShadow: '0 22px 48px -18px rgba(20, 20, 26, 0.22), 0 4px 14px -4px rgba(20, 20, 26, 0.08)',
-            }}
+            className="relative flex items-center justify-center w-[236px] h-[236px]"
+            style={{ animation: 'splashRise 520ms cubic-bezier(0.16, 1, 0.3, 1) both' }}
           >
-            <RadeKeyLogo size={108} className="rounded-[26px]" />
+            {/* Outer hairline ring */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-full"
+              style={{
+                border: '1px solid rgba(20, 20, 26, 0.08)',
+                background:
+                  'radial-gradient(circle, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.14) 64%, transparent 100%)',
+              }}
+            />
+
+            {/* Tiny CMY registration micro-dots on the ring perimeter */}
+            <span
+              aria-hidden="true"
+              className="absolute top-[18px] left-[42px] w-[7px] h-[7px] rounded-full opacity-80"
+              style={{ backgroundColor: cyan }}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute top-[36px] right-[26px] w-[6px] h-[6px] rounded-full opacity-75"
+              style={{ backgroundColor: yellow }}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-[22px] right-[46px] w-[7px] h-[7px] rounded-full opacity-70"
+              style={{ backgroundColor: magenta }}
+            />
+
+            {/* Offset Cyan registration plate */}
+            <div
+              aria-hidden="true"
+              className="absolute w-[142px] h-[142px] rounded-[38px]"
+              style={{
+                backgroundColor: 'rgba(0, 180, 234, 0.21)',
+                border: '1px solid rgba(0, 180, 234, 0.28)',
+                animation: 'splashPlateLeft 680ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both',
+              }}
+            />
+
+            {/* Offset Magenta registration plate */}
+            <div
+              aria-hidden="true"
+              className="absolute w-[142px] h-[142px] rounded-[38px]"
+              style={{
+                backgroundColor: 'rgba(255, 45, 138, 0.16)',
+                border: '1px solid rgba(255, 45, 138, 0.22)',
+                animation: 'splashPlateRight 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both',
+              }}
+            />
+
+            {/* Elevated white ceramic pedestal for the hyper-shadow Ƀ Č Ê logo */}
+            <div
+              className="relative p-2.5 rounded-[40px]"
+              style={{
+                backgroundColor: card,
+                border: '1px solid rgba(255, 255, 255, 0.94)',
+                boxShadow:
+                  '0 30px 64px -22px rgba(20, 20, 26, 0.28), 0 10px 24px -8px rgba(20, 20, 26, 0.10), inset 0 1px 0 rgba(255, 255, 255, 1)',
+              }}
+            >
+              <RadeKeyLogo size={126} className="rounded-[30px]" />
+            </div>
           </div>
 
-          <div className="text-center space-y-1.5">
-            <h1 className="op-display text-[34px] leading-none tracking-[-0.03em]">RadeKey</h1>
-            <p className="text-[14px] font-medium tracking-[0.01em]" style={{ color: secondary }}>
-              {s.splashSubtitle}
+          {/* Minimalist welcome copy — zero extra labels or bullet rows */}
+          <div
+            className="mt-7 flex flex-col items-center text-center px-2"
+            style={{ animation: 'splashRise 560ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both' }}
+          >
+            <h1
+              className="op-display text-[34px] leading-[1.12] tracking-[-0.035em]"
+              style={{ color: ink, textWrap: 'balance' }}
+            >
+              {s.welcomeTitle}
+            </h1>
+
+            {/* Precision CMY hairline registration rule */}
+            <div
+              aria-hidden="true"
+              className="mt-4 mb-3.5 h-[3px] w-11 rounded-full overflow-hidden flex"
+              style={{ backgroundColor: 'rgba(20, 20, 26, 0.08)' }}
+            >
+              <span className="flex-1" style={{ backgroundColor: cyan }} />
+              <span className="flex-1" style={{ backgroundColor: magenta }} />
+              <span className="flex-1" style={{ backgroundColor: yellow }} />
+            </div>
+
+            <p
+              className="text-[16px] leading-[1.55] font-medium max-w-[300px]"
+              style={{ color: secondary, textWrap: 'balance' }}
+            >
+              {s.welcomeSubtitle}
             </p>
           </div>
+        </div>
 
-          <div className="flex items-center -space-x-1.5 pt-1" style={{ mixBlendMode: 'multiply' }}>
-            <span className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ backgroundColor: cyan }} />
-            <span
-              className="w-2.5 h-2.5 rounded-full animate-pulse"
-              style={{ backgroundColor: magenta, animationDelay: '180ms' }}
-            />
-            <span
-              className="w-2.5 h-2.5 rounded-full animate-pulse"
-              style={{ backgroundColor: yellow, animationDelay: '360ms' }}
-            />
-          </div>
+        {/* Grounded bottom thumb-zone capsule CTA */}
+        <div
+          className="relative z-10 w-full max-w-[400px] pt-6"
+          style={{ animation: 'splashRise 580ms cubic-bezier(0.16, 1, 0.3, 1) 170ms both' }}
+        >
+          <button
+            type="button"
+            onClick={() => setStep(systemEnabled ? 'set-default' : 'enable-system')}
+            className="w-full h-[58px] rounded-full text-[17px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2.5 transition-transform active:scale-[0.985]"
+            style={{
+              backgroundColor: ink,
+              color: OFFSET_POPPY.colors.onInk,
+              boxShadow: '0 18px 36px -14px rgba(20, 20, 26, 0.42), 0 4px 12px -4px rgba(20, 20, 26, 0.14)',
+            }}
+          >
+            {s.startSetup}
+            <ArrowRight className="w-[18px] h-[18px]" strokeWidth={2.4} />
+          </button>
         </div>
       </div>
     );
@@ -124,46 +237,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       style={{ backgroundColor: canvas, color: ink }}
     >
       <div className="w-full max-w-[420px] flex flex-col gap-4">
-        {/* Welcome Step */}
-        {step === 'welcome' && (
-          <>
-            <div
-              className="w-full p-7 flex flex-col items-center text-center gap-5"
-              style={{
-                backgroundColor: card,
-                borderRadius: OFFSET_POPPY.radii.card,
-              }}
-            >
-              <div
-                className="p-2 rounded-[30px]"
-                style={{
-                  backgroundColor: canvas,
-                }}
-              >
-                <RadeKeyLogo size={104} className="rounded-[24px]" />
-              </div>
-
-              <div className="space-y-2">
-                <h1 className="op-display text-[30px] leading-[1.15]" style={{ textWrap: 'balance' }}>
-                  {s.welcomeTitle}
-                </h1>
-                <p className="text-[15.5px] leading-relaxed" style={{ color: secondary }}>
-                  {s.welcomeSubtitle}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setStep(systemEnabled ? 'set-default' : 'enable-system')}
-              className="w-full h-[56px] rounded-full text-[17px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[0.985]"
-              style={{ backgroundColor: ink, color: OFFSET_POPPY.colors.onInk }}
-            >
-              {s.startSetup}
-              <ArrowRight className="w-4 h-4" strokeWidth={2.4} />
-            </button>
-          </>
-        )}
 
         {/* Step 1: Enable RadeKey as base app */}
         {step === 'enable-system' && (

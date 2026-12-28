@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Delete, Search, X } from 'lucide-react';
 import { KeyboardThemeTokens } from '../types/keyboard';
+import { insertWithInputMode } from '../utils/typingEngine';
 
 interface EmojiEntry {
   emoji: string;
@@ -242,8 +243,10 @@ export const EmojiPanel: React.FC<EmojiPanelProps> = ({
   labels,
 }) => {
   const [query, setQuery] = useState('');
+  const [useViTelex, setUseViTelex] = useState(true);
   const [localRecent, setLocalRecent] = useState<string[]>(() => externalRecent ?? loadRecentEmojis());
   const inputRef = useRef<HTMLInputElement>(null);
+  const isComposingRef = useRef(false);
 
   const recentList = externalRecent ?? localRecent;
 
@@ -308,7 +311,7 @@ export const EmojiPanel: React.FC<EmojiPanelProps> = ({
 
         <div
           onClick={() => inputRef.current?.focus()}
-          className="flex-1 flex items-center gap-2 h-9 px-3 rounded-full cursor-text"
+          className="flex-1 flex items-center gap-1.5 h-9 px-3 rounded-lg cursor-text"
           style={{ backgroundColor: theme.keyBg, color: theme.keyText }}
         >
           <Search className="w-3.5 h-3.5 shrink-0 opacity-60" />
@@ -317,10 +320,46 @@ export const EmojiPanel: React.FC<EmojiPanelProps> = ({
             type="text"
             inputMode="text"
             value={query}
+            onCompositionStart={() => {
+              isComposingRef.current = true;
+            }}
+            onCompositionEnd={() => {
+              isComposingRef.current = false;
+            }}
+            onKeyDown={(e) => {
+              if (!useViTelex || isComposingRef.current || e.ctrlKey || e.metaKey || e.altKey) return;
+              if (e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
+                e.preventDefault();
+                const el = e.currentTarget;
+                const start = el.selectionStart ?? query.length;
+                const end = el.selectionEnd ?? query.length;
+                const res = insertWithInputMode(query, start, end, e.key, 'vi-telex');
+                setQuery(res.text);
+                requestAnimationFrame(() => {
+                  el.setSelectionRange(res.caret, res.caret);
+                });
+              }
+            }}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full bg-transparent text-xs outline-none placeholder:opacity-55 select-text"
+            className="w-full min-w-0 bg-transparent text-xs outline-none placeholder:opacity-55 select-text"
           />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setUseViTelex((v) => !v);
+              inputRef.current?.focus();
+            }}
+            title={useViTelex ? 'Đang gõ tiếng Việt Telex (chạm để chuyển EN)' : 'Đang gõ EN (chạm để bật Telex)'}
+            className="h-5 px-1.5 rounded text-[10px] font-bold shrink-0 transition-colors"
+            style={{
+              backgroundColor: useViTelex ? theme.accentBg : theme.fnKeyBg,
+              color: useViTelex ? theme.accentText : theme.keyHintText,
+            }}
+          >
+            {useViTelex ? 'VI' : 'EN'}
+          </button>
           {query && (
             <button
               type="button"
@@ -330,7 +369,7 @@ export const EmojiPanel: React.FC<EmojiPanelProps> = ({
                 inputRef.current?.focus();
               }}
               aria-label="Xóa tìm kiếm"
-              className="opacity-60 hover:opacity-100"
+              className="opacity-60 hover:opacity-100 shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>

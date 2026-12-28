@@ -14,7 +14,6 @@ interface PreviewStageProps {
   onSelectionChange: (start: number, end: number) => void;
   onPhysicalKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onOpenKeyboard: () => void;
-  onLoadSample: (kind: 'vi' | 'ede') => void;
 }
 
 export const PreviewStage: React.FC<PreviewStageProps> = ({
@@ -27,10 +26,9 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   onSelectionChange,
   onPhysicalKeyDown,
   onOpenKeyboard,
-  onLoadSample,
 }) => {
   const s = getAppStrings(appLanguage);
-  const { card, ink, secondary } = OFFSET_POPPY.colors;
+  const { card, ink } = OFFSET_POPPY.colors;
 
   const placeholder =
     inputMode === 'ede'
@@ -67,33 +65,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             className="w-full flex-1 min-h-[120px] resize-none bg-transparent text-[16px] leading-relaxed outline-none placeholder:text-[#636572]/65"
             style={{ color: ink }}
           />
-          <div className="flex items-center justify-between gap-2 pt-2">
-            {!text ? (
-              <div className="flex items-center gap-3 text-[12px]" style={{ color: secondary }}>
-                <span>{s.quickInsert}</span>
-                <button
-                  type="button"
-                  onClick={() => onLoadSample('vi')}
-                  className="font-semibold hover:opacity-70 transition-opacity"
-                  style={{ color: ink }}
-                >
-                  {s.sampleVi}
-                </button>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  onClick={() => onLoadSample('ede')}
-                  className="font-semibold hover:opacity-70 transition-opacity"
-                  style={{ color: ink }}
-                >
-                  {s.sampleEde}
-                </button>
-              </div>
-            ) : (
-              <div />
-            )}
-
-            {!keyboardOpen && (
+          {!keyboardOpen && (
+            <div className="flex items-center justify-end pt-2">
               <button
                 type="button"
                 onClick={onOpenKeyboard}
@@ -103,8 +76,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
                 <Keyboard className="w-3.5 h-3.5" />
                 {s.openKeyboard}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

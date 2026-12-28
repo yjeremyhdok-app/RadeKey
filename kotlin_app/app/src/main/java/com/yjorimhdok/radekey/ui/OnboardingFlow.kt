@@ -6,12 +6,15 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +22,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -231,6 +240,24 @@ fun OnboardingFlow(
         return
     }
 
+    if (step == OnboardingStep.WELCOME) {
+        WelcomeHeroScreen(
+            title = s.welcomeTitle,
+            subtitle = s.welcomeSubtitle,
+            ctaText = s.startSetup,
+            onStart = {
+                val (enabled, _) = refreshSystemState()
+                allowAutoAdvanceStep1 = true
+                step = if (enabled) {
+                    OnboardingStep.SET_DEFAULT
+                } else {
+                    OnboardingStep.ENABLE_SYSTEM
+                }
+            }
+        )
+        return
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -247,55 +274,7 @@ fun OnboardingFlow(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (step) {
-                OnboardingStep.WELCOME -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(OffsetPoppy.Radii.card))
-                            .background(OffsetPoppy.Colors.card)
-                            .padding(horizontal = 24.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(30.dp))
-                                .background(OffsetPoppy.Colors.canvas)
-                                .padding(8.dp)
-                        ) {
-                            RadeKeyLogo(size = 104.dp)
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = s.welcomeTitle,
-                                fontSize = 30.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = OffsetPoppy.Colors.ink,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = s.welcomeSubtitle,
-                                fontSize = 15.5.sp,
-                                lineHeight = 22.sp,
-                                color = OffsetPoppy.Colors.secondary,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-
-                    PrimaryCapsuleButton(text = s.startSetup, enabled = true) {
-                        val (enabled, _) = refreshSystemState()
-                        allowAutoAdvanceStep1 = true
-                        step = if (enabled) {
-                            OnboardingStep.SET_DEFAULT
-                        } else {
-                            OnboardingStep.ENABLE_SYSTEM
-                        }
-                    }
-                }
+                OnboardingStep.WELCOME -> Unit
 
                 OnboardingStep.ENABLE_SYSTEM -> {
                     StepTopBar(
@@ -492,70 +471,484 @@ fun OnboardingFlow(
 }
 
 @Composable
-fun PremiumSplashScreen(
+fun WelcomeHeroScreen(
+    title: String,
     subtitle: String,
-    onTap: () -> Unit
+    ctaText: String,
+    onStart: () -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "splashPulse")
-    val pulse by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 820, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dotPulse"
-    )
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        entrance.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing)
+        )
+    }
+
+    val p = entrance.value
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFFFFF), OffsetPoppy.Colors.canvas)
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFFF6F7FA), Color(0xFFECEFF4), Color(0xFFE6E9F0))
+                )
+            )
+    ) {
+        // Precision dot-matrix grid + diffused CMY ambient light blooms
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.42f
+            val maxR = minOf(w, h) * 0.74f
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.cyan.copy(alpha = 0.21f), Color.Transparent),
+                    center = Offset(cx - w * 0.29f, cy - h * 0.14f),
+                    radius = maxR * 0.92f
+                ),
+                center = Offset(cx - w * 0.29f, cy - h * 0.14f),
+                radius = maxR * 0.92f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.magenta.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(cx + w * 0.29f, cy + h * 0.20f),
+                    radius = maxR * 0.86f
+                ),
+                center = Offset(cx + w * 0.29f, cy + h * 0.20f),
+                radius = maxR * 0.86f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.yellow.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(cx + w * 0.22f, cy - h * 0.12f),
+                    radius = maxR * 0.66f
+                ),
+                center = Offset(cx + w * 0.22f, cy - h * 0.12f),
+                radius = maxR * 0.66f
+            )
+
+            val step = 20.dp.toPx()
+            val dotR = 1.1.dp.toPx()
+            var y = step / 2f
+            while (y < h) {
+                var x = step / 2f
+                while (x < w) {
+                    val dx = x - cx
+                    val dy = y - cy
+                    val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val falloff = (1f - (dist / (maxR * 0.94f))).coerceIn(0f, 1f)
+                    if (falloff > 0.04f) {
+                        drawCircle(
+                            color = OffsetPoppy.Colors.ink.copy(alpha = 0.075f * falloff * falloff),
+                            radius = dotR,
+                            center = Offset(x, y)
+                        )
+                    }
+                    x += step
+                }
+                y += step
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 24.dp, bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.weight(1f))
+
+            // Central architectural hero lockup
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = p
+                        translationY = (1f - p) * 26f
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(236.dp)
+                        .scale(0.94f + 0.06f * p),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Outer concentric hairline ring
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0xADFFFFFF), Color(0x22FFFFFF), Color.Transparent)
+                                )
+                            )
+                            .border(1.dp, OffsetPoppy.Colors.ink.copy(alpha = 0.08f), CircleShape)
+                    )
+
+                    // Tiny CMY registration micro-dots on ring perimeter
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 42.dp, top = 18.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(OffsetPoppy.Colors.cyan.copy(alpha = 0.80f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 26.dp, top = 36.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(OffsetPoppy.Colors.yellow.copy(alpha = 0.75f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 46.dp, bottom = 22.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(OffsetPoppy.Colors.magenta.copy(alpha = 0.70f))
+                    )
+
+                    // Offset Cyan registration back plate
+                    Box(
+                        modifier = Modifier
+                            .size(142.dp)
+                            .offset(x = (-11 * p).dp, y = (7 * p).dp)
+                            .rotate(-6f * p)
+                            .clip(RoundedCornerShape(38.dp))
+                            .background(OffsetPoppy.Colors.cyan.copy(alpha = 0.21f * p))
+                            .border(1.dp, OffsetPoppy.Colors.cyan.copy(alpha = 0.28f * p), RoundedCornerShape(38.dp))
+                    )
+
+                    // Offset Magenta registration back plate
+                    Box(
+                        modifier = Modifier
+                            .size(142.dp)
+                            .offset(x = (11 * p).dp, y = (-6 * p).dp)
+                            .rotate(5.5f * p)
+                            .clip(RoundedCornerShape(38.dp))
+                            .background(OffsetPoppy.Colors.magenta.copy(alpha = 0.16f * p))
+                            .border(1.dp, OffsetPoppy.Colors.magenta.copy(alpha = 0.22f * p), RoundedCornerShape(38.dp))
+                    )
+
+                    // Primary elevated ceramic white pedestal for the hyper-shadow Ƀ Č Ê logo
+                    Box(
+                        modifier = Modifier
+                            .shadow(
+                                elevation = 30.dp,
+                                shape = RoundedCornerShape(40.dp),
+                                ambientColor = Color(0x2B14141A),
+                                spotColor = Color(0x3614141A)
+                            )
+                            .clip(RoundedCornerShape(40.dp))
+                            .background(OffsetPoppy.Colors.card)
+                            .border(1.dp, Color(0xF0FFFFFF), RoundedCornerShape(40.dp))
+                            .padding(10.dp)
+                    ) {
+                        RadeKeyLogo(size = 126.dp)
+                    }
+                }
+
+                Spacer(Modifier.height(28.dp))
+
+                Text(
+                    text = title,
+                    fontSize = 34.sp,
+                    lineHeight = 38.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.9).sp,
+                    color = OffsetPoppy.Colors.ink,
+                    textAlign = TextAlign.Center
+                )
+
+                // Precision CMY hairline registration rule
+                Row(
+                    modifier = Modifier
+                        .padding(top = 16.dp, bottom = 14.dp)
+                        .width(44.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                ) {
+                    Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.cyan))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.magenta))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.yellow))
+                }
+
+                Text(
+                    text = subtitle,
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = OffsetPoppy.Colors.secondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+
+            Spacer(Modifier.weight(1.2f))
+
+            // Grounded bottom thumb-zone capsule CTA
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = p
+                        translationY = (1f - p) * 20f
+                    }
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = CircleShape,
+                        ambientColor = Color(0x3614141A),
+                        spotColor = Color(0x4014141A)
+                    )
+                    .clip(CircleShape)
+            ) {
+                PrimaryCapsuleButton(text = ctaText, enabled = true, onClick = onStart)
+            }
+        }
+    }
+}
+
+@Composable
+fun PremiumSplashScreen(
+    subtitle: String,
+    onTap: () -> Unit
+) {
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        entrance.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)
+        )
+    }
+
+    val transition = rememberInfiniteTransition(label = "splashSweep")
+    val sweep by transition.animateFloat(
+        initialValue = -0.55f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "barSweep"
+    )
+
+    val p = entrance.value
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFFF6F7FA), Color(0xFFECEFF4), Color(0xFFE6E9F0))
                 )
             )
             .clickable { onTap() }
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
     ) {
+        // Precision dot-matrix grid + diffused CMY ambient light blooms
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.45f
+            val maxR = minOf(w, h) * 0.72f
+
+            // Diffused Cyan bloom (top-left)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.cyan.copy(alpha = 0.20f), Color.Transparent),
+                    center = Offset(cx - w * 0.28f, cy - h * 0.14f),
+                    radius = maxR * 0.9f
+                ),
+                center = Offset(cx - w * 0.28f, cy - h * 0.14f),
+                radius = maxR * 0.9f
+            )
+            // Diffused Magenta bloom (bottom-right)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.magenta.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(cx + w * 0.28f, cy + h * 0.18f),
+                    radius = maxR * 0.85f
+                ),
+                center = Offset(cx + w * 0.28f, cy + h * 0.18f),
+                radius = maxR * 0.85f
+            )
+            // Diffused Yellow bloom (top-right)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(OffsetPoppy.Colors.yellow.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(cx + w * 0.22f, cy - h * 0.12f),
+                    radius = maxR * 0.65f
+                ),
+                center = Offset(cx + w * 0.22f, cy - h * 0.12f),
+                radius = maxR * 0.65f
+            )
+
+            // Subtle radial-masked dot-matrix grid
+            val step = 20.dp.toPx()
+            val dotR = 1.1.dp.toPx()
+            var y = step / 2f
+            while (y < h) {
+                var x = step / 2f
+                while (x < w) {
+                    val dx = x - cx
+                    val dy = y - cy
+                    val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val falloff = (1f - (dist / (maxR * 0.92f))).coerceIn(0f, 1f)
+                    if (falloff > 0.04f) {
+                        drawCircle(
+                            color = OffsetPoppy.Colors.ink.copy(alpha = 0.08f * falloff * falloff),
+                            radius = dotR,
+                            center = Offset(x, y)
+                        )
+                    }
+                    x += step
+                }
+                y += step
+            }
+        }
+
+        // Central architectural lockup (ONLY RadeKey + subtitle, zero extra text)
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 24.dp)
+                .graphicsLayer {
+                    alpha = p
+                    translationY = (1f - p) * 28f
+                },
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .shadow(
-                        elevation = 22.dp,
-                        shape = RoundedCornerShape(34.dp),
-                        ambientColor = Color(0x2214141A),
-                        spotColor = Color(0x2414141A)
-                    )
-                    .clip(RoundedCornerShape(34.dp))
-                    .background(OffsetPoppy.Colors.card)
-                    .padding(10.dp)
+                    .size(212.dp)
+                    .scale(0.94f + 0.06f * p),
+                contentAlignment = Alignment.Center
             ) {
-                RadeKeyLogo(size = 108.dp)
+                // Concentric hairline halo ring
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0x9EFFFFFF), Color(0x18FFFFFF), Color.Transparent)
+                            )
+                        )
+                        .border(1.dp, OffsetPoppy.Colors.ink.copy(alpha = 0.08f), CircleShape)
+                )
+
+                // Offset Cyan registration back plate
+                Box(
+                    modifier = Modifier
+                        .size(132.dp)
+                        .offset(x = (-10 * p).dp, y = (6 * p).dp)
+                        .rotate(-6f * p)
+                        .clip(RoundedCornerShape(36.dp))
+                        .background(OffsetPoppy.Colors.cyan.copy(alpha = 0.22f * p))
+                        .border(1.dp, OffsetPoppy.Colors.cyan.copy(alpha = 0.28f * p), RoundedCornerShape(36.dp))
+                )
+
+                // Offset Magenta registration back plate
+                Box(
+                    modifier = Modifier
+                        .size(132.dp)
+                        .offset(x = (10 * p).dp, y = (-5 * p).dp)
+                        .rotate(5.5f * p)
+                        .clip(RoundedCornerShape(36.dp))
+                        .background(OffsetPoppy.Colors.magenta.copy(alpha = 0.16f * p))
+                        .border(1.dp, OffsetPoppy.Colors.magenta.copy(alpha = 0.22f * p), RoundedCornerShape(36.dp))
+                )
+
+                // Primary elevated white squircle pedestal
+                Box(
+                    modifier = Modifier
+                        .shadow(
+                            elevation = 28.dp,
+                            shape = RoundedCornerShape(38.dp),
+                            ambientColor = Color(0x2814141A),
+                            spotColor = Color(0x3214141A)
+                        )
+                        .clip(RoundedCornerShape(38.dp))
+                        .background(OffsetPoppy.Colors.card)
+                        .border(1.dp, Color(0xEBFFFFFF), RoundedCornerShape(38.dp))
+                        .padding(10.dp)
+                ) {
+                    RadeKeyLogo(size = 118.dp)
+                }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "RadeKey",
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.8).sp,
-                    color = OffsetPoppy.Colors.ink
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = OffsetPoppy.Colors.secondary,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
+            Spacer(Modifier.height(20.dp))
+
+            Text(
+                text = "RadeKey",
+                fontSize = 38.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1.1).sp,
+                color = OffsetPoppy.Colors.ink
+            )
+
+            // Precision CMY hairline registration rule
+            Row(
+                modifier = Modifier
+                    .padding(top = 13.dp, bottom = 11.dp)
+                    .width(44.dp)
+                    .height(3.dp)
+                    .clip(CircleShape)
+            ) {
+                Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.cyan))
+                Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.magenta))
+                Box(Modifier.weight(1f).fillMaxHeight().background(OffsetPoppy.Colors.yellow))
             }
 
-            CmyTriDots(dotSize = 10.dp, modifier = Modifier.alpha(pulse))
+            Text(
+                text = subtitle,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.3.sp,
+                color = OffsetPoppy.Colors.secondary
+            )
+        }
+
+        // Minimal gliding bottom progress indicator
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 52.dp)
+                .width(92.dp)
+                .height(3.5.dp)
+                .clip(CircleShape)
+                .background(OffsetPoppy.Colors.ink.copy(alpha = 0.09f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(42.dp)
+                    .offset(x = (92f * sweep).dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                OffsetPoppy.Colors.ink,
+                                OffsetPoppy.Colors.cyan,
+                                OffsetPoppy.Colors.magenta
+                            )
+                        )
+                    )
+            )
         }
     }
 }

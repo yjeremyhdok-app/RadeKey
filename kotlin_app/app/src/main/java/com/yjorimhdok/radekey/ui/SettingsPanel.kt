@@ -340,25 +340,6 @@ fun SettingsPanel(
                     }
                 }
             }
-
-            if (onGoToTest != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(OffsetPoppy.Spacing.ctaHeight)
-                        .clip(CircleShape)
-                        .background(OffsetPoppy.Colors.ink)
-                        .clickable { onGoToTest() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = s.applyAndTest,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = OffsetPoppy.Colors.onInk
-                    )
-                }
-            }
         }
 
         // Full Settings cards

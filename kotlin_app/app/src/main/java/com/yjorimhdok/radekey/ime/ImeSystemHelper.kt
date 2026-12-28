@@ -27,6 +27,7 @@ object ImeSystemHelper {
     const val KEY_SETUP = "setup"
     const val KEY_SHORTCUTS = "shortcuts"
     const val KEY_RECENT_EMOJIS = "recent_emojis"
+    private const val KEY_MIGRATION_V2 = "migration_v2_done"
 
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -65,27 +66,62 @@ object ImeSystemHelper {
         imm.showInputMethodPicker()
     }
 
-    fun defaultClipboard(): List<ClipboardItem> = listOf(
-        ClipboardItem(
-            "c1",
-            "Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Êđê và tiếng Việt Telex.",
-            true,
-            System.currentTimeMillis() - 100000L
-        ),
-        ClipboardItem(
-            "c2",
-            "Klei mơak kơ ih — Chúc bạn một ngày thật vui vẻ.",
-            false,
-            System.currentTimeMillis() - 60000L
-        )
+    private val LEGACY_CLIPBOARD_KEYS = setOf(
+        "c1::Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Êđê và tiếng Việt Telex.",
+        "c2::Klei mơak kơ ih — Chúc bạn một ngày thật vui vẻ."
     )
 
-    fun defaultShortcuts(): List<TextShortcut> = listOf(
-        TextShortcut("s1", "rk", "RadeKey", true),
-        TextShortcut("s2", "bmt", "Buôn Ma Thuột", true),
-        TextShortcut("s3", "kmk", "Klei mơak kơ ih", true),
-        TextShortcut("s4", "xc", "Xin chào bạn", true)
+    private val LEGACY_SHORTCUT_KEYS = setOf(
+        "s1::rk::RadeKey",
+        "s2::bmt::Buôn Ma Thuột",
+        "s3::kmk::Klei mơak kơ ih",
+        "s4::xc::Xin chào bạn"
     )
+
+    private fun runLegacyMigrationOnce(prefs: SharedPreferences) {
+        if (prefs.getBoolean(KEY_MIGRATION_V2, false)) return
+        val editor = prefs.edit()
+
+        prefs.getString(KEY_SETTINGS, null)?.let { raw ->
+            try {
+                val o = JSONObject(raw)
+                o.put("showEdeQuickBar", false)
+                editor.putString(KEY_SETTINGS, o.toString())
+            } catch (_: Exception) {}
+        }
+
+        prefs.getString(KEY_CLIPBOARD, null)?.let { raw ->
+            try {
+                val arr = JSONArray(raw)
+                val next = JSONArray()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val key = "${o.optString("id")}::${o.optString("text")}"
+                    if (key !in LEGACY_CLIPBOARD_KEYS) next.put(o)
+                }
+                editor.putString(KEY_CLIPBOARD, next.toString())
+            } catch (_: Exception) {}
+        }
+
+        prefs.getString(KEY_SHORTCUTS, null)?.let { raw ->
+            try {
+                val arr = JSONArray(raw)
+                val next = JSONArray()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val key = "${o.optString("id")}::${o.optString("trigger")}::${o.optString("expansion")}"
+                    if (key !in LEGACY_SHORTCUT_KEYS) next.put(o)
+                }
+                editor.putString(KEY_SHORTCUTS, next.toString())
+            } catch (_: Exception) {}
+        }
+
+        editor.putBoolean(KEY_MIGRATION_V2, true).apply()
+    }
+
+    fun defaultClipboard(): List<ClipboardItem> = emptyList()
+
+    fun defaultShortcuts(): List<TextShortcut> = emptyList()
 
     fun serializeSettings(s: KeyboardSettings): String = JSONObject()
         .put("appLanguage", s.appLanguage.wireId)
@@ -108,6 +144,7 @@ object ImeSystemHelper {
         .toString()
 
     fun loadSettings(prefs: SharedPreferences): KeyboardSettings {
+        runLegacyMigrationOnce(prefs)
         val raw = prefs.getString(KEY_SETTINGS, null) ?: return KeyboardSettings()
         return try {
             val o = JSONObject(raw)
@@ -128,7 +165,7 @@ object ImeSystemHelper {
                 theme = KeyboardThemeId.fromWireId(o.optString("theme", "light")),
                 keyStyle = KeyVisualStyle.fromWireId(o.optString("keyStyle", "hybrid")),
                 showNumberRow = o.optBoolean("showNumberRow", false),
-                showEdeQuickBar = o.optBoolean("showEdeQuickBar", true),
+                showEdeQuickBar = o.optBoolean("showEdeQuickBar", false),
                 showKeyBorders = o.optBoolean("showKeyBorders", true),
                 showKeyPopup = o.optBoolean("showKeyPopup", true),
                 soundPreset = SoundPreset.fromWireId(o.optString("soundPreset", "soft")),
@@ -181,6 +218,7 @@ object ImeSystemHelper {
     }
 
     fun loadClipboard(prefs: SharedPreferences): List<ClipboardItem> {
+        runLegacyMigrationOnce(prefs)
         val raw = prefs.getString(KEY_CLIPBOARD, null) ?: return defaultClipboard()
         return try {
             val arr = JSONArray(raw)
@@ -217,6 +255,7 @@ object ImeSystemHelper {
     }
 
     fun loadShortcuts(prefs: SharedPreferences): List<TextShortcut> {
+        runLegacyMigrationOnce(prefs)
         val raw = prefs.getString(KEY_SHORTCUTS, null) ?: return defaultShortcuts()
         return try {
             val arr = JSONArray(raw)

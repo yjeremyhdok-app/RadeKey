@@ -521,16 +521,6 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                         keyboardOpen = keyboardOpen,
                         onValueChange = { textFieldValue = it },
                         onOpenKeyboard = { keyboardOpen = true },
-                        onLoadSample = { kind ->
-                            val sample = if (kind == "ede") {
-                                "Klei mơak kơ aê, amĭ ama. Bĭ ƀăng čơh đưm."
-                            } else {
-                                "Xin chào! Đây là bàn phím RadeKey hỗ trợ gõ tiếng Việt Telex và tiếng Êđê."
-                            }
-                            saveSettings(settings.copy(inputMode = if (kind == "ede") InputMode.EDE else InputMode.VI_TELEX))
-                            textFieldValue = TextFieldValue(sample, TextRange(sample.length))
-                            keyboardOpen = true
-                        },
                         modifier = Modifier.weight(1f)
                     )
 
