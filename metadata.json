@@ -1,0 +1,6 @@
+{
+  "name": "RadeKey",
+  "description": "Bàn phím gõ tiếng Êđê và tiếng Việt Telex lai phong cách iPhone và Gboard, tích hợp dịch văn bản, bộ nhớ tạm, emoji, chế độ một tay và mã nguồn lõi Rust.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RadeKey</string>
+    <string name="ime_name">RadeKey (Tiếng Êđê &amp; Telex)</string>
+    <string name="subtype_ede">Tiếng Êđê (Rade)</string>
+    <string name="subtype_vi">Tiếng Việt (Telex / VNI)</string>
+    <string name="subtype_en">English (US)</string>
+</resources>

@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@theme {
+  --color-op-canvas: #EDEFF3;
+  --color-op-card: #FFFFFF;
+  --color-op-ink: #14141A;
+  --color-op-secondary: #636572;
+  --color-op-hairline: #D5D8E0;
+  --color-op-tick-off: #B4B8C4;
+  --color-op-on-ink: #FFFFFF;
+  --color-op-cyan: #00B4EA;
+  --color-op-magenta: #FF2D8A;
+  --color-op-yellow: #FFD60A;
+
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-display: "Archivo", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-op-thumb: 14px;
+  --radius-op-thumb-ring: 17px;
+  --radius-op-gallery: 22px;
+  --radius-op-summary: 24px;
+  --radius-op-card: 28px;
+  --radius-op-hero: 30px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-op-canvas);
+    color: var(--color-op-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-op-canvas);
+    color: var(--color-op-ink);
+    overflow-x: hidden;
+  }
+
+  button {
+    touch-action: manipulation;
+  }
+}
+
+.op-display {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 125;
+  font-stretch: 125%;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.op-glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.op-pad {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.18);
+}
+
+.kb-surface {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.kb-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.kb-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kb-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(20, 20, 26, 0.18);
+  border-radius: 999px;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@keyframes kb-pop {
+  0% {
+    transform: translate(-50%, 6px) scale(0.92);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-kb-pop {
+  animation: kb-pop 90ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
