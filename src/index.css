@@ -36,7 +36,7 @@
     margin: 0;
     background-color: var(--color-op-canvas);
     color: var(--color-op-ink);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   button {

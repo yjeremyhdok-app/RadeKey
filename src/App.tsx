@@ -693,10 +693,11 @@ export default function App() {
     >
       <AtmosphericBackdrop fixed />
 
-      {/* Horizontal Quartz Rail glass tab bar at top (replaces logo & keyboard header buttons) */}
+      {/* Horizontal Quartz Rail glass tab bar at top (scrolls away on themes tab so preview card floats) */}
       <QuartzRail
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        sticky={activeTab !== 'themes'}
         labels={{
           test: s.tabTest,
           settings: s.tabSettings,

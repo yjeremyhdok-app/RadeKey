@@ -78,6 +78,7 @@ class RadeKeyImeService : InputMethodService(),
         savedStateRegistryController.performAttach()
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        SoundEffects.warmUp(this)
         reloadFromPrefs()
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboardManager?.addPrimaryClipChangedListener(clipChangedListener)
@@ -132,6 +133,7 @@ class RadeKeyImeService : InputMethodService(),
                         },
                         onSuggestionPick = { pickSuggestion(it) },
                         onCycleInputMode = {
+                            SoundEffects.playKeyFeedback(this@RadeKeyImeService, SoundEffects.KeyFeedbackKind.FN, settings.soundPreset, settings.vibrate)
                             val enabled = (listOf(InputMode.EDE) + settings.enabledInputModes.filter { it != InputMode.EDE }).distinct()
                             val curIdx = enabled.indexOf(settings.inputMode).coerceAtLeast(0)
                             val next = settings.copy(inputMode = enabled[(curIdx + 1) % enabled.size])
@@ -429,6 +431,7 @@ class RadeKeyImeService : InputMethodService(),
 
     private fun pickSuggestion(word: String) {
         val ic = currentInputConnection ?: return
+        SoundEffects.playKeyFeedback(this, SoundEffects.KeyFeedbackKind.FN, settings.soundPreset, settings.vibrate)
         val before = ic.getTextBeforeCursor(64, 0)?.toString() ?: ""
         val (_, active) = TypingEngine.getActiveWord(before)
         ic.beginBatchEdit()

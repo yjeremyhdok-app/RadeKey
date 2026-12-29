@@ -467,24 +467,33 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       {/* Themes & Visual Studio view */}
       {showThemes && (
         <>
-          {/* Live Preview Studio Card */}
-          <div className="op-card-premium p-[18px] flex flex-col gap-3.5 rounded-[28px]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-4 h-4 shrink-0" style={{ color: ink }} />
-                <h3 className="text-[16.5px] font-bold truncate">{s.themePreviewTitle}</h3>
+          {/* Live Preview Studio Card (floats/pins at top while scrolling) */}
+          <div className="sticky top-2.5 z-30">
+            <div
+              className="op-card-premium p-[18px] flex flex-col gap-3.5 rounded-[28px]"
+              style={{
+                background: 'rgba(255, 255, 255, 0.96)',
+                boxShadow:
+                  'inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(20, 20, 26, 0.055), 0 22px 46px -18px rgba(20, 20, 26, 0.24), 0 6px 16px -6px rgba(20, 20, 26, 0.09)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sparkles className="w-4 h-4 shrink-0" style={{ color: ink }} />
+                  <h3 className="text-[16.5px] font-bold truncate">{s.themePreviewTitle}</h3>
+                </div>
+                <span
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
+                  style={{
+                    backgroundColor: 'rgba(20, 20, 26, 0.06)',
+                    color: ink,
+                  }}
+                >
+                  {activeTheme.name}
+                </span>
               </div>
-              <span
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
-                style={{
-                  backgroundColor: 'rgba(20, 20, 26, 0.06)',
-                  color: ink,
-                }}
-              >
-                {activeTheme.name}
-              </span>
+              <MiniKeyboardPreview settings={settings} />
             </div>
-            <MiniKeyboardPreview settings={settings} />
           </div>
 
           {/* Theme Gallery Card with Filter */}

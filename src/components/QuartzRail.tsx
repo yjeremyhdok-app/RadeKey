@@ -11,6 +11,7 @@ export interface QuartzRailTab {
 interface QuartzRailProps {
   activeTab: QuartzRailTabId;
   onSelectTab: (tab: QuartzRailTabId) => void;
+  sticky?: boolean;
   labels: {
     test: string;
     settings: string;
@@ -40,6 +41,7 @@ function renderTabIcon(id: QuartzRailTabId) {
 export const QuartzRail: React.FC<QuartzRailProps> = ({
   activeTab,
   onSelectTab,
+  sticky = true,
   labels,
 }) => {
   const items: QuartzRailTab[] = [
@@ -50,7 +52,11 @@ export const QuartzRail: React.FC<QuartzRailProps> = ({
   ];
 
   return (
-    <div className="sticky top-0 z-40 w-full px-3 pt-2.5 pb-2 pointer-events-none flex justify-center">
+    <div
+      className={`${
+        sticky ? 'sticky top-0 z-40' : 'relative z-20'
+      } w-full px-3 pt-2.5 pb-2 pointer-events-none flex justify-center`}
+    >
       <nav
         aria-label="Điều hướng chính"
         className="quartz-rail pointer-events-auto w-full max-w-[440px] rounded-[24px] p-[4px] grid grid-cols-4 gap-[3px]"

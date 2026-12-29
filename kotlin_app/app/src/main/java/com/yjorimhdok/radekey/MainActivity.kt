@@ -8,12 +8,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,6 +83,7 @@ import com.yjorimhdok.radekey.ui.PreviewStage
 import com.yjorimhdok.radekey.ui.QuartzRail
 import com.yjorimhdok.radekey.ui.SettingsPanel
 import com.yjorimhdok.radekey.ui.ShortcutsCard
+import com.yjorimhdok.radekey.ui.ThemePreviewCard
 import kotlinx.coroutines.delay
 
 /**
@@ -90,6 +94,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SoundEffects.warmUp(this)
         enableEdgeToEdge()
         handleOpenTabIntent(intent)
         setContent {
@@ -113,6 +118,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
     val context = LocalContext.current
@@ -452,15 +458,17 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Horizontal Quartz Rail glass tab bar at top (replaces header logo & keyboard icon)
-            QuartzRail(
-                activeTab = activeTab,
-                onSelectTab = { activeTab = it },
-                testLabel = s.tabTest,
-                settingsLabel = s.tabSettings,
-                themesLabel = s.tabThemes,
-                shortcutsLabel = s.tabShortcuts
-            )
+            // On THEMES tab, QuartzRail scrolls away inside LazyColumn so the preview card stays pinned at top
+            if (activeTab != AppTab.THEMES) {
+                QuartzRail(
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    testLabel = s.tabTest,
+                    settingsLabel = s.tabSettings,
+                    themesLabel = s.tabThemes,
+                    shortcutsLabel = s.tabShortcuts
+                )
+            }
 
             // Main content area: Test tab fills height with keyboard docked at bottom; other tabs scroll centered
             if (activeTab == AppTab.TEST) {
@@ -556,6 +564,88 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                         )
                     }
                 }
+            } else if (activeTab == AppTab.THEMES) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    item(key = "themes_tab_bar") {
+                        QuartzRail(
+                            activeTab = activeTab,
+                            onSelectTab = { activeTab = it },
+                            testLabel = s.tabTest,
+                            settingsLabel = s.tabSettings,
+                            themesLabel = s.tabThemes,
+                            shortcutsLabel = s.tabShortcuts
+                        )
+                    }
+
+                    stickyHeader(key = "themes_sticky_preview") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemePreviewCard(
+                                settings = settings,
+                                modifier = Modifier.widthIn(max = 640.dp)
+                            )
+                        }
+                    }
+
+                    item(key = "themes_controls") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 640.dp)
+                                    .fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsPanel(
+                                    settings = settings,
+                                    section = "themes",
+                                    includePreview = false,
+                                    onChange = { saveSettings(it) },
+                                    onReset = {
+                                        val def = KeyboardSettings()
+                                        saveSettings(
+                                            settings.copy(
+                                                theme = def.theme,
+                                                keyStyle = def.keyStyle,
+                                                accentColorId = def.accentColorId,
+                                                cornerRadiusPreset = def.cornerRadiusPreset,
+                                                keyFontScale = def.keyFontScale,
+                                                keyGapPreset = def.keyGapPreset,
+                                                showKeyHints = def.showKeyHints,
+                                                keyElevation = def.keyElevation,
+                                                showSpaceLabel = def.showSpaceLabel,
+                                                showKeyBorders = def.showKeyBorders,
+                                                showKeyPopup = def.showKeyPopup,
+                                                heightPreset = def.heightPreset,
+                                                soundPreset = def.soundPreset
+                                            )
+                                        )
+                                        toast = "Đã đặt lại giao diện mặc định"
+                                    },
+                                    onGoToTest = {
+                                        activeTab = AppTab.TEST
+                                        keyboardOpen = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             } else {
                 Box(
                     modifier = Modifier
@@ -606,43 +696,7 @@ fun RadeKeyApp(openTabRequest: Pair<AppTab, Long>? = null) {
                         }
                     }
 
-                    AppTab.THEMES -> {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            SettingsPanel(
-                                settings = settings,
-                                section = "themes",
-                                onChange = { saveSettings(it) },
-                                onReset = {
-                                    val def = KeyboardSettings()
-                                    saveSettings(
-                                        settings.copy(
-                                            theme = def.theme,
-                                            keyStyle = def.keyStyle,
-                                            accentColorId = def.accentColorId,
-                                            cornerRadiusPreset = def.cornerRadiusPreset,
-                                            keyFontScale = def.keyFontScale,
-                                            keyGapPreset = def.keyGapPreset,
-                                            showKeyHints = def.showKeyHints,
-                                            keyElevation = def.keyElevation,
-                                            showSpaceLabel = def.showSpaceLabel,
-                                            showKeyBorders = def.showKeyBorders,
-                                            showKeyPopup = def.showKeyPopup,
-                                            heightPreset = def.heightPreset,
-                                            soundPreset = def.soundPreset
-                                        )
-                                    )
-                                    toast = "Đã đặt lại giao diện mặc định"
-                                },
-                                onGoToTest = {
-                                    activeTab = AppTab.TEST
-                                    keyboardOpen = true
-                                }
-                            )
-                        }
-                    }
+                    AppTab.THEMES -> Unit
 
                     AppTab.SHORTCUTS -> {
                         Column(

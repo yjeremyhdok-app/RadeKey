@@ -187,6 +187,73 @@ private fun <T> SegmentedControl(
 }
 
 /**
+ * Extracted live keyboard preview card so AppTab.THEMES can float it inside LazyColumn stickyHeader.
+ */
+@Composable
+internal fun ThemePreviewCard(
+    settings: KeyboardSettings,
+    modifier: Modifier = Modifier
+) {
+    val s = getAppStrings(settings.appLanguage)
+    val activeTheme = KEYBOARD_THEMES[settings.theme] ?: KEYBOARD_THEMES.values.first()
+    val shape = RoundedCornerShape(OffsetPoppy.Radii.card)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 20.dp,
+                shape = shape,
+                ambientColor = Color(0x2814141A),
+                spotColor = Color(0x3014141A)
+            )
+            .clip(shape)
+            .background(Color(0xF5FFFFFF))
+            .border(1.dp, Color.White, shape)
+            .padding(horizontal = OffsetPoppy.Spacing.cardPadding, vertical = OffsetPoppy.Spacing.cardPadding),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = OffsetPoppy.Colors.ink,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    s.themePreviewTitle,
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OffsetPoppy.Colors.ink
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0x0F14141A))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = activeTheme.name,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OffsetPoppy.Colors.ink
+                )
+            }
+        }
+        MiniKeyboardPreview(settings)
+    }
+}
+
+/**
  * 1:1 port of src/components/SettingsPanel.tsx with premium Studio Giao diện tab.
  */
 @Composable
@@ -195,6 +262,7 @@ fun SettingsPanel(
     section: String,
     systemEnabled: Boolean = false,
     isDefaultKeyboard: Boolean = false,
+    includePreview: Boolean = true,
     onChange: (KeyboardSettings) -> Unit,
     onReset: () -> Unit,
     onReplayOnboarding: (() -> Unit)? = null,
@@ -364,47 +432,9 @@ fun SettingsPanel(
 
         // Upgraded Themes & Visual Studio view
         if (showThemes) {
-            // Live Preview Studio Card
-            PremiumCard {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = OffsetPoppy.Colors.ink,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                s.themePreviewTitle,
-                                fontSize = 16.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = OffsetPoppy.Colors.ink
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color(0x0F14141A))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = activeTheme.name,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = OffsetPoppy.Colors.ink
-                            )
-                        }
-                    }
-                    MiniKeyboardPreview(settings)
-                }
+            // Live Preview Studio Card (skipped when parent floats it inside stickyHeader)
+            if (includePreview) {
+                ThemePreviewCard(settings)
             }
 
             // Theme Gallery Card with Filter
